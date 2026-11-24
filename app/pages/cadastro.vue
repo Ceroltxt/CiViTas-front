@@ -53,7 +53,7 @@ async function handleRegister() {
     <div class="hidden md:flex flex-1 items-center justify-center p-8 lg:p-16">
       <!-- imagem da logo no fundo -->
       <img
-        src="/Civitas_Image.png"
+        src="/civitas-icon.png"
         class="absolute w-2/3 max-w-md opacity-36 pointer-events-none select-none bottom-0"
       />
       <!-- ilustração na frente -->
@@ -125,7 +125,7 @@ async function handleRegister() {
                   "
                   :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
                   :disabled="isLoading"
-                  @click="showPassword = !showPassword"
+                  @click="() => { showPassword = !showPassword }"
                 />
               </template>
             </UInput>
@@ -191,7 +191,7 @@ async function handleRegister() {
                   "
                   :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
                   :disabled="isLoading"
-                  @click="showPassword = !showPassword"
+                  @click="() => { showPassword = !showPassword }"
                 />
               </template>
             </UInput>
