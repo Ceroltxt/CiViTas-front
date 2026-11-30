@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { navigateTo } from '#imports'
 import { useAuth } from '~/composables/useAuth'
 import { useWorkspace, type Workspace } from '~/composables/useWorkspace'
+import { icons } from '@iconify-json/heroicons/index.js'
 
 definePageMeta({
   layout: 'blank',
@@ -111,20 +112,20 @@ function styleForRole(roleRaw: string) {
       displayName: 'Painel Administrativo',
       roleDesc: 'Acesso total ao sistema',
       icon: 'i-lucide-folder',
-      iconBg: 'bg-rose-200',
-      iconColor: 'text-[#ef4444]',
+      iconBg: 'bg-rose-500',
+      iconColor: 'text-rose-200',
       badgeIcon: 'i-lucide-crown',
-      badgeClass: 'text-[#f43f5e]',
-      borderClass: 'border-[#fecaca]',
-      roleDescClass: 'text-[#ef4444]',
-      btnClass: 'bg-[#dc2626] hover:bg-[#b91c1c] text-white border-transparent shadow-sm',
+      badgeClass: 'text-rose-500',
+      borderClass: 'border-rose-500',
+      roleDescClass: 'text-rose-500',
+      btnClass: 'bg-rose-500 hover:bg-rose-600 text-rose-200 border-transparent shadow-sm',
       desc: null as string | null,
       perms: [
         { label: 'Gerenciar usuários e permissões', icon: 'i-lucide-users' },
         { label: 'Configurar projetos e fluxos', icon: 'i-lucide-settings' },
         { label: 'Relatórios e métricas globais', icon: 'i-lucide-bar-chart-2' },
       ],
-      historyBadgeClass: 'bg-rose-50 text-rose-500',
+      historyBadgeClass: 'bg-rose-500 text-rose-500',
     }
   }
 
@@ -135,13 +136,13 @@ function styleForRole(roleRaw: string) {
       displayName: null as string | null,
       roleDesc: 'Gestor',
       icon: 'i-lucide-monitor',
-      iconBg: 'bg-[#f3e8ff]',
-      iconColor: 'text-[#d946ef]',
+      iconBg: 'bg-fuchsia-500',
+      iconColor: 'text-fuchsia-200',
       badgeIcon: 'i-lucide-user',
-      badgeClass: 'text-[#d946ef]',
-      borderClass: 'border-[#f3e8ff]',
-      roleDescClass: 'text-[#d946ef]',
-      btnClass: 'bg-white hover:bg-[#faf5ff] text-[#c026d3] border-[#e879f9]',
+      badgeClass: 'text-fuchsia-500',
+      borderClass: 'border-fuchsia-500',
+      roleDescClass: 'text-fuchsia-500',
+      btnClass: 'bg-fuchsia-500 hover:bg-fuchsia-600 text-fuchsia-200 border-fuchsia-500',
       desc: 'Gerencia tarefas, prazos e equipe deste projeto.',
       perms: null as { label: string; icon: string }[] | null,
       historyBadgeClass: 'bg-fuchsia-50 text-fuchsia-500',
@@ -174,13 +175,13 @@ function styleForRole(roleRaw: string) {
     displayName: null,
     roleDesc: 'Colaborador',
     icon: 'i-lucide-smartphone',
-    iconBg: 'bg-[#fff7ed]',
-    iconColor: 'text-[#fb923c]',
+    iconBg: 'bg-amber-500',
+    iconColor: 'text-amber-100',
     badgeIcon: 'i-lucide-user',
-    badgeClass: 'text-[#fb923c]',
-    borderClass: 'border-[#ffedd5]',
-    roleDescClass: 'text-[#f59e0b]',
-    btnClass: 'bg-white hover:bg-[#fffbeb] text-[#d97706] border-[#fdba74]',
+    badgeClass: 'text-amber-500',
+    borderClass: 'border-amber-500',
+    roleDescClass: 'text-amber-500',
+    btnClass: 'bg-amber-500 hover:bg-amber-600 text-amber-100 border-amber-500',
     desc: 'Acompanhe e execute suas tarefas neste projeto.',
     perms: null,
     historyBadgeClass: 'bg-amber-50 text-amber-500',
@@ -280,7 +281,7 @@ async function enterWorkspace(workspaceId: string | number, role: string) {
 
       <section class="rounded-[20px] border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-slate-800 dark:bg-slate-900 sm:p-6">
         <div class="mb-5 flex items-center gap-2">
-          <UIcon name="i-lucide-folder" class="size-[18px] text-[#ef4444]" />
+          <UIcon name="i-heroicons-rectangle-group" class="size-[18px] text-[#ef4444]" />
           <span class="text-[15px] font-bold text-slate-800 dark:text-slate-100">Escolha onde você quer atuar</span>
         </div>
 
@@ -354,7 +355,7 @@ async function enterWorkspace(workspaceId: string | number, role: string) {
       <section class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1.15fr_0.85fr]">
         <div class="rounded-[20px] border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
           <div class="mb-4 flex items-center gap-2">
-            <UIcon name="i-lucide-clock" class="size-[18px] text-[#ef4444]" />
+            <UIcon name="i-heroicons-clock" class="size-[18px] text-[#ef4444]" />
             <span class="text-[15px] font-bold text-slate-800 dark:text-slate-100">Últimos acessos</span>
           </div>
           <div class="flex flex-col gap-3.5">
