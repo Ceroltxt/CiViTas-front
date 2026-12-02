@@ -150,8 +150,7 @@ const items: DropdownMenuItem[][] = [
       <div class="flex items-center gap-3">
         <UModal title="Convidar colaborador">
           <UButton
-            class="cursor-pointer"
-            color="secondary"
+            class="border border-transparent shadow-sm font-medium text-slate-700 bg-slate-50 dark:bg-slate-900 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
             icon="i-heroicons-plus"
             label="Convidar"
           />

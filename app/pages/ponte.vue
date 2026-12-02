@@ -355,7 +355,7 @@ async function enterWorkspace(workspaceId: string | number, role: string) {
       <section class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[1.15fr_0.85fr]">
         <div class="rounded-[20px] border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
           <div class="mb-4 flex items-center gap-2">
-            <UIcon name="i-heroicons-clock" class="size-[18px] text-[#ef4444]" />
+            <UIcon name="i-heroicons-clock" class="size-[18px] text-rose-500" />
             <span class="text-[15px] font-bold text-slate-800 dark:text-slate-100">Últimos acessos</span>
           </div>
           <div class="flex flex-col gap-3.5">
@@ -369,7 +369,7 @@ async function enterWorkspace(workspaceId: string | number, role: string) {
                 <span class="truncate">{{ entry.project }}</span>
               </div>
               <span
-                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide"
+                class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold bg-slate-200 dark:bg-slate-800 uppercase tracking-wide"
                 :class="entry.badgeClass"
               >
                 {{ entry.role }}

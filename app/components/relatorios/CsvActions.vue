@@ -270,7 +270,8 @@ async function confirmarImportacao() {
           id="csv-task-file"
           type="file"
           accept=".csv,.txt,text/csv"
-          class="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold file:text-slate-700 hover:file:bg-slate-200 dark:text-slate-300 dark:file:bg-slate-800 dark:file:text-slate-200"
+          variant="outline"
+          class="block w-full text-sm text-slate-700 transition-colors file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-4 file:py-2 file:font-semibold file:text-slate-700 hover:file:bg-slate-200 hover:file:text-slate-800 dark:text-slate-200 dark:file:bg-slate-800 dark:file:text-slate-200 dark:hover:file:bg-slate-700 dark:hover:file:text-slate-100"
           @change="onFileChange"
         />
 
