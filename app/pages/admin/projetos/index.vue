@@ -366,10 +366,9 @@ function cancelMoving() {
           @click="confirmMoving"
         />
         <UButton
-          color="primary"
           icon="i-heroicons-plus-circle"
           label="Criar novo projeto"
-          class="bg-violet-600 hover:bg-violet-700 text-white cursor-pointer"
+          class="border border-transparent shadow-sm font-medium text-slate-700 bg-slate-50 dark:bg-slate-900 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
           @click="newProjectOpen = true"
         />
         <div
@@ -562,14 +561,14 @@ function cancelMoving() {
         >
           <button
             type="button"
-            class="flex items-center gap-1.5 text-sm font-semibold text-orange-600 transition-colors hover:text-orange-700 dark:text-orange-300"
+            class="flex items-center gap-1.5 text-sm font-semibold text-orange-600 transition-colors hover:text-orange-700 dark:text-orange-500"
             @click.stop="openProject(project.id)"
           >
             Ver projeto <UIcon name="i-heroicons-arrow-right" class="size-4" />
           </button>
           <button
             type="button"
-            class="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 transition-colors hover:border-orange-200 hover:text-orange-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+            class="border border-transparent shadow-sm text-slate-700 transition-colors hover:border-orange-200  hover:bg-orange-50 hover:text-orange-700 dark:text-slate-200 dark:hover:border-orange-800 dark:hover:bg-orange-950/30 dark:hover:text-orange-200 font-semibold flex items-center gap-1.5 px-4 py-2 rounded-lg"
             @click.stop="openProject(project.id)"
           >
             <UIcon name="i-heroicons-list-bullet" class="size-4" />

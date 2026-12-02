@@ -48,3 +48,46 @@
     border-radius: 9999px;
   }
 }
+
+
+/* Modo de alto contraste */
+html.high-contrast body {
+  background-color: #000 !important;
+  color: #fff !important;
+}
+
+/* Textos */
+html.high-contrast body :is(
+  p, span, h1, h2, h3, h4, h5, h6, label, li
+) {
+  color: #fff !important;
+}
+
+/* Superfícies e cartões */
+html.high-contrast body :is(
+  .bg-white,
+  .bg-slate-50,
+  .bg-slate-100,
+  .dark\:bg-slate-900,
+  .dark\:bg-slate-800
+) {
+  background-color: #000 !important;
+}
+
+/* Bordas */
+html.high-contrast body * {
+  border-color: #fff !important;
+}
+
+/* Links */
+html.high-contrast body a {
+  color: #ffff00 !important;
+  text-decoration: underline;
+}
+
+/* Foco de navegação */
+html.high-contrast body :focus-visible {
+  outline: 3px solid #ffff00 !important;
+  outline-offset: 3px;
+}
+

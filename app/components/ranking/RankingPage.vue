@@ -75,7 +75,7 @@ function getRankBarWidth(entry: RankingEntry) {
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
         <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-          🏆 Ranking de Responsáveis
+          Ranking de Responsáveis
         </h1>
         <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Reconhecendo quem faz a diferença todos os dias!</p>
       </div>
