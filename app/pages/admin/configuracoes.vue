@@ -13,7 +13,7 @@ const weeklyDigest = ref(false);
 const colorMode = useColorMode();
 
 const fontSize = useCookie("civitas-font-size", {
-  default: () => "100%        <div class="h-6 w-px bg-slate-200 dark:bg-slate-800" />",
+  default: () => "100%"
 });
 
 const highContrast = useCookie("civitas-high-contrast", {
