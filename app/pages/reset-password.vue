@@ -1,23 +1,112 @@
 <script setup lang="ts">
+import { ref, computed } from "vue";
+
 definePageMeta({ layout: "blank" });
 
-const showAlert = ref(false);
-const email = ref("");
-const isLoading = ref(false);
+useHead({
+  meta: [
+    {
+      name: "referrer",
+      content: "no-referrer",
+    },
+  ],
+});
+
+const route = useRoute();
+
+const {
+  resetPassword,
+  isResettingPassword,
+} = useAuth();
+
+const email = ref(
+  typeof route.query.email === "string"
+    ? route.query.email.trim().toLowerCase()
+    : ""
+);
+
+const token = ref(
+  typeof route.query.token === "string"
+    ? route.query.token.trim()
+    : ""
+);
+
 const senha = ref("");
 const confirmarSenha = ref("");
 const showPassword = ref(false);
 
+const mensagem = ref<string | null>(null);
+const redefinicaoConcluida = ref(false);
+const linkRejeitado = ref(false);
+
+const linkValido = computed(() =>
+  Boolean(email.value) &&
+  /^[A-Za-z0-9]{64}$/.test(token.value) &&
+  !linkRejeitado.value
+);
+
 const requisitosSenha = computed(() => ({
-  maiusculaENumero: /[A-Z]/.test(senha.value) && /\d/.test(senha.value),
-  caractereEspecial: /[^A-Za-z0-9]/.test(senha.value),
-  minimoOitoCaracteres: senha.value.length >= 8,
+  maiusculaENumero:
+    /[A-Z]/.test(senha.value) && /\d/.test(senha.value),
+
+  caractereEspecial:
+    /[^A-Za-z0-9]/.test(senha.value),
+
+  minimoOitoCaracteres:
+    senha.value.length >= 8,
+
   senhasCorrespondem:
-    senha.value.length > 0 && senha.value === confirmarSenha.value,
+    senha.value.length > 0 &&
+    senha.value === confirmarSenha.value,
 }));
 
-function handleLogin() {
-  showAlert.value = true;
+const senhaValida = computed(() =>
+  Object.values(requisitosSenha.value).every(Boolean)
+);
+
+async function handleResetPassword() {
+  if (
+    isResettingPassword.value ||
+    redefinicaoConcluida.value ||
+    !linkValido.value ||
+    !senhaValida.value
+  ) {
+    return;
+  }
+
+  mensagem.value = null;
+
+  const result = await resetPassword({
+    email: email.value,
+    token: token.value,
+    password: senha.value,
+    password_confirmation: confirmarSenha.value,
+  });
+
+  mensagem.value = result.message;
+
+  if (result.success) {
+    redefinicaoConcluida.value = true;
+
+    senha.value = "";
+    confirmarSenha.value = "";
+    token.value = "";
+    showPassword.value = false;
+
+    await navigateTo(
+      { path: "/reset-password", query: {} },
+      { replace: true }
+    );
+
+    return;
+  }
+
+  if (result.code === "INVALID_RESET_LINK") {
+    linkRejeitado.value = true;
+    senha.value = "";
+    confirmarSenha.value = "";
+    showPassword.value = false;
+  }
 }
 </script>
 
@@ -42,39 +131,89 @@ function handleLogin() {
           class="w-32 mx-auto"
         />
 
-        <UAlert
-          v-if="showAlert"
-          title="Senha redefinida com sucesso!"
-          description="Sua senha foi redefinida com sucesso! Acesse o Civitas com sua nova senha."
-          color="info"
-          variant="soft"
-          icon="i-lucide-badge-check"
-          class="text-xs"
-        />
+        <div
+          v-if="redefinicaoConcluida"
+          class="space-y-4"
+        >
+          <UAlert
+            title="Senha redefinida com sucesso!"
+            :description="mensagem || ''"
+            color="success"
+            variant="soft"
+            icon="i-heroicons-check-circle"
+            class="text-xs"
+          />
 
-        <form @submit.prevent="handleLogin" class="space-y-4">
-          <!-- Alerta de envio para o e-mail com a senha do user -->
+          <UButton
+            to="/login"
+            color="primary"
+            block
+            icon="i-heroicons-arrow-right"
+          >
+            Ir para o login
+          </UButton>
+        </div>
 
-          <UFormField label="E-mail" name="email">
+        <div
+          v-else-if="!linkValido"
+          class="space-y-4"
+        >
+          <UAlert
+            title="Link de recuperação inválido"
+            :description="
+              mensagem ||
+              'O link está incompleto ou não é mais válido. Solicite um novo link de recuperação.'
+            "
+            color="warning"
+            variant="soft"
+            icon="i-heroicons-exclamation-triangle"
+            class="text-xs"
+          />
+
+          <UButton
+            to="/forgot-password"
+            color="primary"
+            block
+          >
+            Solicitar novo link
+          </UButton>
+        </div>
+
+        <form
+          v-else
+          @submit.prevent="handleResetPassword"
+          class="space-y-4"
+        >
+          <UAlert
+            v-if="mensagem"
+            title="Não foi possível redefinir a senha"
+            :description="mensagem"
+            color="error"
+            variant="soft"
+            icon="i-heroicons-exclamation-circle"
+            class="text-xs"
+          />
+
+          <UFormField label="E-mail da conta" name="email">
             <UInput
-              v-model="email"
+              :model-value="email"
               type="email"
-              required
-              placeholder="seuemail@email.com"
+              readonly
               class="w-full"
               color="primary"
-              :disabled="isLoading"
+              :disabled="isResettingPassword"
             />
           </UFormField>
 
-                    <UFormField label="Redefinir senha" name="senha">
+          <UFormField label="Redefinir senha" name="senha">
             <UInput
               v-model="senha"
               :type="showPassword ? 'text' : 'password'"
               required
               placeholder="Digite sua nova senha"
               class="w-full"
-              :disabled="isLoading"
+              :disabled="isResettingPassword"
+              autocomplete="new-password"
             >
               <template #trailing>
                 <UButton
@@ -84,8 +223,9 @@ function handleLogin() {
                     showPassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'
                   "
                   :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
-                  :disabled="isLoading"
+                  :disabled="isResettingPassword"
                   @click="() => {showPassword = !showPassword}"
+                  type="button"
                 />
               </template>
             </UInput>
@@ -133,14 +273,15 @@ function handleLogin() {
             </p>
           </div>
 
-                    <UFormField label="Confirmar senha" name="confirmarSenha">
+          <UFormField label="Confirmar senha" name="confirmarSenha">
             <UInput
               v-model="confirmarSenha"
               :type="showPassword ? 'text' : 'password'"
               required
               placeholder="Digite sua senha"
               class="w-full"
-              :disabled="isLoading"
+              :disabled="isResettingPassword"
+              autocomplete="new-password"
             >
               <template #trailing>
                 <UButton
@@ -150,8 +291,9 @@ function handleLogin() {
                     showPassword ? 'i-heroicons-eye-slash' : 'i-heroicons-eye'
                   "
                   :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
-                  :disabled="isLoading"
+                  :disabled="isResettingPassword"
                   @click="() => {showPassword = !showPassword}"
+                  type="button"
                 />
               </template>
             </UInput>
@@ -172,20 +314,35 @@ function handleLogin() {
             Senhas correspondentes nos dois campos
           </p>
 
-          <UButton type="submit" color="primary" block class="mt-2">
+          <UButton
+            type="submit"
+            color="primary"
+            block
+            class="mt-2"
+            :loading="isResettingPassword"
+            :disabled="
+              isResettingPassword ||
+              !senhaValida ||
+              !linkValido
+            "
+          >
             Redefinir sua senha
           </UButton>
         </form>
-        <hr class="border-slate-200 dark:border-slate-600" />
-        <UButton
-          block
-          variant="outline"
-          color="neutral"
-          icon="i-lucide-arrow-left"
-          @click="() => {navigateTo('/login')}"
-        >
-          Voltar
-        </UButton>
+        <template v-if="!redefinicaoConcluida">
+          <hr class="border-slate-200 dark:border-slate-600" />
+
+          <UButton
+            to="/login"
+            block
+            variant="outline"
+            color="neutral"
+            icon="i-heroicons-arrow-left"
+            :disabled="isResettingPassword"
+          >
+            Voltar ao login
+          </UButton>
+        </template>
       </div>
     </div>
   </div>

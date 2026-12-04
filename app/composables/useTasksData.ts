@@ -74,6 +74,7 @@ export async function updateTaskInSupabase(taskId: string, payload: { nome?: str
   try {
     const token = getAuthToken()
     if (!token) return false
+    const generation = tasksGeneration
 
     const config = useRuntimeConfig()
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
@@ -89,6 +90,7 @@ export async function updateTaskInSupabase(taskId: string, payload: { nome?: str
       headers,
       body: payload,
     })
+    if (generation !== tasksGeneration) return false
 
     const updated = res?.data || res
     if (updated && updated.id) {
@@ -108,6 +110,7 @@ export async function updateTaskStatusInSupabase(taskId: string, status: string)
   try {
     const token = getAuthToken()
     if (!token) return null
+    const generation = tasksGeneration
 
     const config = useRuntimeConfig()
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
@@ -123,6 +126,7 @@ export async function updateTaskStatusInSupabase(taskId: string, status: string)
       headers,
       body: { status },
     })
+    if (generation !== tasksGeneration) return null
 
     const updated = res?.data || res
     if (updated && updated.id) {
@@ -144,6 +148,7 @@ export async function toggleSubtaskInSupabase(taskId: string, subtaskId: string)
   try {
     const token = getAuthToken()
     if (!token) return null
+    const generation = tasksGeneration
 
     const config = useRuntimeConfig()
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
@@ -158,6 +163,7 @@ export async function toggleSubtaskInSupabase(taskId: string, subtaskId: string)
       baseURL,
       headers,
     })
+    if (generation !== tasksGeneration) return null
 
     const updated = res?.data || res
     if (updated && updated.id) {
@@ -178,6 +184,7 @@ export async function deleteTaskFromSupabase(taskId: string): Promise<boolean> {
   try {
     const token = getAuthToken()
     if (!token) return false
+    const generation = tasksGeneration
 
     const config = useRuntimeConfig()
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
@@ -192,6 +199,7 @@ export async function deleteTaskFromSupabase(taskId: string): Promise<boolean> {
       baseURL,
       headers,
     })
+    if (generation !== tasksGeneration) return false
 
     const idx = tasksRef.value.findIndex(t => String(t.id) === String(taskId))
     if (idx > -1) {
@@ -206,7 +214,8 @@ export async function deleteTaskFromSupabase(taskId: string): Promise<boolean> {
 
 export function updatePersonalTask(updatedTask: Task): void {
   const idx = tasksRef.value.findIndex(t => t.id === updatedTask.id)
-  if (idx > -1 && tasksRef.value[idx].personal) {
+
+  if (idx > -1 && tasksRef.value[idx]?.personal) {
     tasksRef.value[idx] = normalizePersonalTask(updatedTask)
     savePersonalTasks()
   }
@@ -266,8 +275,12 @@ export function getAuthToken(): string | null {
 
 let isFetching = false
 let hasFetchedInitial = false
+let tasksGeneration = 0
 
 export function clearTasksState(): void {
+  if (import.meta.server) return
+
+  tasksGeneration += 1
   tasksRef.value = []
   hasFetchedInitial = false
   isFetching = false
@@ -275,41 +288,65 @@ export function clearTasksState(): void {
 }
 
 /** Busca a lista real de tarefas no banco de dados do Supabase. */
-export async function fetchTasksFromSupabase(force = false): Promise<void> {
-  if (typeof window === 'undefined') return
+export async function fetchTasksFromSupabase(
+  force = false,
+): Promise<void> {
+  if (import.meta.server) return
   if (isFetching) return
-  if (hasFetchedInitial && !force) return // Evita requisições globais desnecessárias
+  if (hasFetchedInitial && !force) return
 
   const token = getAuthToken()
   if (!token) return
 
+  const generation = tasksGeneration
+
   isFetching = true
   isLoadingTasksRef.value = true
+
   try {
     const config = useRuntimeConfig()
-    const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
+    const baseURL = (config.public.apiBase as string)
+      || 'http://localhost:8080/api'
+
     const headers: Record<string, string> = {
       Accept: 'application/json',
       Authorization: `Bearer ${token}`,
-      ...getWorkspaceHeaders()
+      ...getWorkspaceHeaders(),
     }
 
-    const res = await $fetch<any>(ENDPOINTS.tasks, { baseURL, headers })
+    const res = await $fetch<any>(ENDPOINTS.tasks, {
+      baseURL,
+      headers,
+    })
+
+    if (generation !== tasksGeneration) return
+
     const list = Array.isArray(res) ? res : res?.data
+
     if (Array.isArray(list)) {
       tasksRef.value = list.map((task: Task) => {
-        if (task.status !== 'concluido' && (task.status === 'atrasado' || isTaskOverdue(task))) {
+        if (
+          task.status !== 'concluido'
+          && (
+            task.status === 'atrasado'
+            || isTaskOverdue(task)
+          )
+        ) {
           return { ...task, status: 'atrasado' }
         }
+
         return task
       })
+
       hasFetchedInitial = true
     }
   } catch (e) {
-    console.error('Erro ao buscar tarefas do Supabase:', e)
+    console.error('Erro ao buscar tarefas:', e)
   } finally {
-    isFetching = false
-    isLoadingTasksRef.value = false
+    if (generation === tasksGeneration) {
+      isFetching = false
+      isLoadingTasksRef.value = false
+    }
   }
 }
 

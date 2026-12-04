@@ -1,18 +1,28 @@
 <script setup lang="ts">
 import { ref, computed } from "vue";
+
 definePageMeta({ layout: "blank" });
 
-const { register, isLoading, errorMessage } = useAuth();
+const {
+  register,
+  isLoading,
+  errorMessage,
+  resendVerification,
+  isResendingVerification,
+} = useAuth();
 
 const nome = ref("");
 const email = ref("");
 const senha = ref("");
 const confirmarSenha = ref("");
 const showPassword = ref(false);
-const departamento = ref("");
-const telefone = ref("");
 const aceitaTermos = ref(false);
+
 const erroLocal = ref<string | null>(null);
+const cadastroConcluido = ref(false);
+const emailCadastrado = ref("");
+const mensagemReenvio = ref<string | null>(null);
+const reenvioSucesso = ref(false);
 
 const requisitosSenha = computed(() => ({
   maiusculaENumero: /[A-Z]/.test(senha.value) && /\d/.test(senha.value),
@@ -27,22 +37,58 @@ const senhaValida = computed(() =>
 );
 
 async function handleRegister() {
-  if (!aceitaTermos.value || !senhaValida.value) return;
+  if (
+    isLoading.value ||
+    cadastroConcluido.value ||
+    !aceitaTermos.value ||
+    !senhaValida.value ||
+    !nome.value.trim() ||
+    !email.value.trim()
+  ) {
+    return;
+  }
+
   erroLocal.value = null;
 
+  const emailNormalizado = email.value.trim().toLowerCase();
+
   const res = await register({
-    nome: nome.value,
-    email: email.value,
+    nome: nome.value.trim(),
+    email: emailNormalizado,
     password: senha.value,
-    departamento: departamento.value,
   });
 
   if (res.success) {
-    await navigateTo("/ponte");
+    emailCadastrado.value = emailNormalizado;
+    cadastroConcluido.value = true;
+
+    senha.value = "";
+    confirmarSenha.value = "";
+    showPassword.value = false;
   } else {
-    erroLocal.value = res.error || errorMessage.value || "Erro ao criar conta.";
+    erroLocal.value =
+      res.error || errorMessage.value || "Erro ao criar conta.";
   }
 }
+
+async function handleResendVerification() {
+  if (
+    isResendingVerification.value ||
+    !cadastroConcluido.value ||
+    !emailCadastrado.value
+  ) {
+    return;
+  }
+
+  mensagemReenvio.value = null;
+  reenvioSucesso.value = false;
+
+  const res = await resendVerification(emailCadastrado.value);
+
+  reenvioSucesso.value = res.success;
+  mensagemReenvio.value = res.message;
+}
+
 </script>
 
 <template>
@@ -86,7 +132,87 @@ async function handleRegister() {
           <span>{{ erroLocal }}</span>
         </div>
 
-        <form @submit.prevent="handleRegister" class="space-y-4">
+        <div
+          v-if="cadastroConcluido"
+          class="space-y-5 text-center"
+          role="status"
+        >
+          <div
+            class="mx-auto flex size-16 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-950"
+          >
+            <UIcon
+              name="i-heroicons-envelope"
+              class="size-8 text-emerald-600 dark:text-emerald-400"
+            />
+          </div>
+
+          <h2 class="text-xl font-bold text-slate-800 dark:text-white">
+            Conta criada com sucesso!
+          </h2>
+
+          <p class="text-sm text-slate-600 dark:text-slate-300">
+            Confirme seu endereço de e-mail para ativar sua conta.
+            Verifique sua caixa de entrada e a pasta de spam.
+          </p>
+
+          <p
+            class="break-all rounded-lg bg-slate-100 p-3 text-sm font-medium text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+          >
+            {{ emailCadastrado }}
+          </p>
+
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            O link de confirmação possui validade de 60 minutos.
+            Após confirmar seu e-mail, você poderá realizar o login.
+          </p>
+
+          <div class="space-y-3">
+            <p class="text-sm text-slate-600 dark:text-slate-300">
+              Não recebeu o e-mail?
+            </p>
+
+            <UButton
+              type="button"
+              color="neutral"
+              variant="outline"
+              block
+              icon="i-heroicons-arrow-path"
+              :loading="isResendingVerification"
+              :disabled="isResendingVerification"
+              @click="handleResendVerification"
+            >
+              Reenviar e-mail de confirmação
+            </UButton>
+
+            <UAlert
+              v-if="mensagemReenvio"
+              :color="reenvioSucesso ? 'success' : 'error'"
+              :icon="
+                reenvioSucesso
+                  ? 'i-heroicons-check-circle'
+                  : 'i-heroicons-exclamation-circle'
+              "
+              :description="mensagemReenvio"
+              variant="soft"
+              class="text-left"
+            />
+          </div>
+
+          <UButton
+            to="/login"
+            color="primary"
+            block
+            icon="i-heroicons-arrow-right"
+          >
+            Ir para o login
+          </UButton>
+        </div>
+
+        <form
+          v-else
+          @submit.prevent="handleRegister"
+          class="space-y-4"
+        >
           <UFormField label="Nome completo" name="nome">
             <UInput
               v-model="nome"
@@ -94,6 +220,7 @@ async function handleRegister() {
               required
               placeholder="Seu nome completo"
               class="w-full"
+              :disabled="isLoading"
             />
           </UFormField>
 
@@ -104,6 +231,7 @@ async function handleRegister() {
               required
               placeholder="seuemail@email.com"
               class="w-full"
+              :disabled="isLoading"
             />
           </UFormField>
 
@@ -126,6 +254,7 @@ async function handleRegister() {
                   :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
                   :disabled="isLoading"
                   @click="() => { showPassword = !showPassword }"
+                  type="button"
                 />
               </template>
             </UInput>
@@ -192,6 +321,7 @@ async function handleRegister() {
                   :aria-label="showPassword ? 'Ocultar senha' : 'Mostrar senha'"
                   :disabled="isLoading"
                   @click="() => { showPassword = !showPassword }"
+                  type="button"
                 />
               </template>
             </UInput>
@@ -212,29 +342,14 @@ async function handleRegister() {
             Senhas correspondentes nos dois campos
           </p>
 
-          <UFormField label="Departamento" name="departamento">
-            <UInput
-              v-model="departamento"
-              type="text"
-              required
-              placeholder="Ex: TI, RH, Financeiro..."
-              class="w-full"
-            />
-          </UFormField>
-
-          <UFormField label="Telefone" name="telefone">
-            <UInput
-              v-model="telefone"
-              type="tel"
-              required
-              placeholder="(11) 99999-9999"
-              class="w-full"
-            />
-          </UFormField>
-
           <!-- Termos e condições -->
           <div class="flex items-start gap-3 pt-1">
-            <UCheckbox v-model="aceitaTermos" name="termos" required />
+            <UCheckbox
+              v-model="aceitaTermos"
+              name="termos"
+              required
+              :disabled="isLoading"
+            />
             <span
               class="text-sm text-slate-600 dark:text-slate-300 leading-snug"
             >
@@ -260,19 +375,21 @@ async function handleRegister() {
           </UButton>
         </form>
 
-        <hr class="border-slate-200 dark:border-slate-600" />
+        <template v-if="!cadastroConcluido">
+          <hr class="border-slate-200 dark:border-slate-600" />
 
-        <span
-          class="text-sm text-slate-600 dark:text-slate-300 text-center block"
-        >
-          Já tem uma conta?
-          <NuxtLink
-            to="/login"
-            class="text-blue-500 hover:underline font-medium"
+          <span
+            class="text-sm text-slate-600 dark:text-slate-300 text-center block"
           >
-            Faça seu login
-          </NuxtLink>
-        </span>
+            Já tem uma conta?
+            <NuxtLink
+              to="/login"
+              class="text-blue-500 hover:underline font-medium"
+            >
+              Faça seu login
+            </NuxtLink>
+          </span>
+        </template>
       </div>
     </div>
   </div>

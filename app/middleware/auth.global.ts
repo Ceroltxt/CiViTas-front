@@ -1,74 +1,81 @@
 export default defineNuxtRouteMiddleware(async (to) => {
-  const token = useCookie<string | null>("auth_token");
-  const auth = useAuth();
+  const auth = useAuth()
 
-  // Rotas públicas que não requerem autenticação
-  const isPublicRoute =
-    to.path === "/login" ||
-    to.path === "/cadastro" ||
-    to.path === "/esqueci-senha" ||
-    to.path === "/reset-password";
+  const publicRoutes = [
+    '/login',
+    '/cadastro',
+    '/forgot-password',
+    '/reset-password',
+  ]
 
-  // 1. Se o usuário estiver acessando /login ou /cadastro diretamente, PERMITIR SEMPRE.
-  if (isPublicRoute) {
-    return;
+  if (publicRoutes.includes(to.path)) {
+    return
   }
 
-  // 2. Se não houver token e tentar acessar rota protegida, redireciona estritamente para /login
-  if (!token.value && !isPublicRoute) {
-    return navigateTo("/login");
+  if (!auth.token.value) {
+    auth.clearSession()
+    return navigateTo('/login')
   }
 
-  // 3. Se houver token mas o usuário não estiver na memória, busca na API (/api/me)
-  if (token.value && !auth.user.value) {
-    const user = await auth.fetchUser();
-    // Se a API rejeitar o token (expirado/revogado), limpa os cookies e envia para /login
-    if (!user) {
-      token.value = null;
-      if (typeof document !== "undefined") {
-        document.cookie =
-          "auth_token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+  if (!auth.user.value) {
+    const version = auth.sessionVersion.value
+
+    try {
+      const user = await auth.fetchUser()
+
+      if (!user) {
+        if (auth.token.value) {
+          return abortNavigation()
+        }
+
+        return navigateTo('/login')
       }
-      if (!isPublicRoute) {
-        return navigateTo("/login");
+    } catch {
+      if (version !== auth.sessionVersion.value) {
+        return abortNavigation()
       }
-      return;
+
+      return abortNavigation(
+        createError({
+          statusCode: 503,
+          statusMessage: 'Não foi possível validar sua sessão.',
+        }),
+      )
     }
   }
 
-  const user = auth.user.value;
-  const role = (user?.app_role || user?.role || (user as any)?.role_label || "")
-    .toLowerCase()
-    .trim();
+  const user = auth.user.value
 
-  // 4. Se acessar a raiz (/), redireciona para /ponte ou para /login
-  if (to.path === "/") {
-    if (token.value && user) {
-      return navigateTo("/ponte");
-    }
-    return navigateTo("/login");
+  if (!user || user.email_verified !== true) {
+    auth.clearSession()
+    return navigateTo('/login')
   }
 
-  // 5. Proteção da área /admin (exclusiva para administradores)
-  if (to.path.startsWith("/admin")) {
-    if (role !== "admin" && role !== "administrador") {
-      const fallbackRoute = auth.resolveRoleRoute(role);
-      return navigateTo(fallbackRoute);
-    }
+  if (to.path === '/') {
+    return navigateTo('/ponte')
   }
 
-  // 6. Proteção da área /gestor (exclusiva para gestores e administradores)
-  if (to.path.startsWith("/gestor")) {
-    if (role !== "gestor" && role !== "admin" && role !== "administrador") {
-      const fallbackRoute = auth.resolveRoleRoute(role);
-      return navigateTo(fallbackRoute);
+  const role = (
+    user.app_role
+    || user.role_label
+    || ''
+  ).toLowerCase().trim()
+
+  if (to.path.startsWith('/admin')) {
+    if (role !== 'admin' && role !== 'administrador') {
+      return navigateTo(auth.resolveRoleRoute(role))
     }
   }
 
-  // 7. Proteção da área /colaborador (requer role válida de colaborador/gestor/admin)
-  if (to.path.startsWith("/colaborador")) {
+  if (to.path.startsWith('/gestor')) {
+    if (!['gestor', 'admin', 'administrador'].includes(role)) {
+      return navigateTo(auth.resolveRoleRoute(role))
+    }
+  }
+
+  if (to.path.startsWith('/colaborador')) {
     if (!role) {
-      return navigateTo("/login");
+      return navigateTo('/ponte')
     }
   }
-});
+})

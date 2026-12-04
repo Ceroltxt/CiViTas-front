@@ -1,23 +1,34 @@
 /**
  * Mapa central de endpoints da API.
  *
- * Fonte única dos caminhos consumidos pelo front-end. A URL base vem de
- * `runtimeConfig.public.apiBase` (variável `NUXT_PUBLIC_API_BASE`), então a
- * pessoa de backend só precisa implementar estas rotas e apontar a base.
+ * A URL base vem de runtimeConfig.public.apiBase.
  */
 export const ENDPOINTS = {
+  // Autenticação
   login: '/auth/login',
   register: '/auth/register',
   logout: '/auth/logout',
   meAuth: '/auth/me',
+  resendVerification: '/auth/resend-verification',
+  forgotPassword: '/auth/forgot-password',
+  resetPassword: '/auth/reset-password',
+
+  // Workspaces
+  workspaces: '/workspaces',
+
+  // Usuário
   currentUser: '/me',
   currentProject: '/me/current-project',
   navigation: '/navigation',
   notifications: '/notifications',
+
+  // Dashboard
   dashboardMetrics: '/dashboard/metrics',
   agenda: '/dashboard/agenda',
   ranking: '/dashboard/ranking',
   projects: '/dashboard/projects',
+
+  // Equipes e tarefas
   teams: '/teams',
   tasks: '/tasks',
   projectsExport: '/projects/export',
@@ -26,7 +37,11 @@ export const ENDPOINTS = {
   tasksImportConfirm: '/tasks/import/confirm',
   boardTasks: '/board/tasks',
   timeline: '/board/timeline',
+
+  // Calendário
   calendarEvents: '/calendar/events',
+
+  // Administração
   auditLogs: '/audit-logs',
   auditLogsExport: '/audit-logs/export',
   adminDashboard: '/admin/dashboard',

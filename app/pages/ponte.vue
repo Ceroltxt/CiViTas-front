@@ -1,101 +1,141 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from "vue";
-import { navigateTo } from "#imports";
-import { useAuth } from "~/composables/useAuth";
-import { useWorkspace, type Workspace } from "~/composables/useWorkspace";
-import { icons } from "@iconify-json/heroicons/index.js";
+import { ref, onMounted, computed } from 'vue'
+import { navigateTo } from '#imports'
+import { useAuth } from '~/composables/useAuth'
+import { useWorkspace, type Workspace } from '~/composables/useWorkspace'
+import { clearTasksState, } from '~/composables/useTasksData'
+import { clearProjectsState, } from '~/composables/useUserProjects'
 
 definePageMeta({
-  layout: "blank",
-});
-
-const LAST_ACCESS_KEY = "civitas-ponte-last-access";
+  layout: 'blank',
+})
 
 interface LastAccessEntry {
-  id: string | number;
-  project: string;
-  role: string;
-  icon: string;
-  iconClass: string;
-  badgeClass: string;
-  date: string;
+  id: string | number
+  project: string
+  role: string
+  icon: string
+  iconClass: string
+  badgeClass: string
+  date: string
+  at?: string
 }
 
-const colorMode = useColorMode();
-const { logout } = useAuth();
-const { fetchWorkspaces, selectWorkspace } = useWorkspace();
+const colorMode = useColorMode()
+const auth = useAuth()
+const { logout } = auth
 
-const currentUser = ref({ name: "Usuário" });
-const myWorkspaces = ref<Workspace[]>([]);
-const isLoading = ref(true);
-const lastAccess = ref<LastAccessEntry[]>([]);
+const lastAccessKey = computed(() => {
+  const id = auth.user.value?.matricula
+
+  return id
+    ? `civitas-ponte-last-access:${id}`
+    : null
+})
+const { fetchWorkspaces, selectWorkspace } = useWorkspace()
+
+const currentUser = ref({ name: 'Usuário' })
+const myWorkspaces = ref<Workspace[]>([])
+const isLoading = ref(true)
+const lastAccess = ref<LastAccessEntry[]>([])
 
 onMounted(async () => {
-  const auth = useAuth();
-  if (auth.user.value) {
-    currentUser.value = {
-      name: [auth.user.value.nome, auth.user.value.sobrenome]
-        .filter(Boolean)
-        .join(" "),
-    };
-  } else {
-    const fetched = await auth.fetchUser();
-    if (fetched) {
-      currentUser.value = {
-        name: [fetched.nome, fetched.sobrenome].filter(Boolean).join(" "),
-      };
-    }
-  }
+  const version = auth.sessionVersion.value
 
-  myWorkspaces.value = await fetchWorkspaces();
-  lastAccess.value = readLastAccess();
-  isLoading.value = false;
-});
+  try {
+    const user = auth.user.value || await auth.fetchUser()
+
+    if (version !== auth.sessionVersion.value) return
+
+    if (!user) {
+      await navigateTo('/login')
+      return
+    }
+
+    currentUser.value = {
+      name: [user.nome, user.sobrenome]
+        .filter(Boolean)
+        .join(' '),
+    }
+
+    const workspaces = await fetchWorkspaces()
+
+    if (version !== auth.sessionVersion.value) return
+
+    myWorkspaces.value = workspaces
+    lastAccess.value = readLastAccess()
+  } catch {
+    if (version === auth.sessionVersion.value) {
+      myWorkspaces.value = []
+      lastAccess.value = []
+    }
+  } finally {
+    isLoading.value = false
+  }
+})
 
 function toggleTheme() {
-  colorMode.preference = colorMode.value === "dark" ? "light" : "dark";
+  colorMode.preference = colorMode.value === 'dark' ? 'light' : 'dark'
 }
 
 function handleLogout() {
-  logout();
+  logout()
 }
 
 function formatAccessDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "Acesso recente";
-  const now = new Date();
-  const sameDay = date.toDateString() === now.toDateString();
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const time = date.toLocaleTimeString("pt-BR", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-  if (sameDay) return `Hoje, ${time}`;
-  if (date.toDateString() === yesterday.toDateString()) return `Ontem, ${time}`;
-  return date.toLocaleDateString("pt-BR");
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return 'Acesso recente'
+  const now = new Date()
+  const sameDay = date.toDateString() === now.toDateString()
+  const yesterday = new Date(now)
+  yesterday.setDate(now.getDate() - 1)
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  if (sameDay) return `Hoje, ${time}`
+  if (date.toDateString() === yesterday.toDateString()) return `Ontem, ${time}`
+  return date.toLocaleDateString('pt-BR')
 }
 
 function readLastAccess(): LastAccessEntry[] {
-  if (typeof window === "undefined") return [];
+  if (import.meta.server || !lastAccessKey.value) {
+    return []
+  }
+
   try {
-    const raw = localStorage.getItem(LAST_ACCESS_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Array<LastAccessEntry & { at?: string }>;
-    return parsed.slice(0, 3).map((entry) => ({
-      ...entry,
-      date: entry.at ? formatAccessDate(entry.at) : entry.date,
-    }));
+    const raw = localStorage.getItem(lastAccessKey.value)
+
+    if (!raw) return []
+
+    const parsed = JSON.parse(raw) as LastAccessEntry[]
+
+    if (!Array.isArray(parsed)) return []
+
+    return parsed
+      .filter(entry =>
+        myWorkspaces.value.some(
+          w => String(w.id) === String(entry.id),
+        ),
+      )
+      .slice(0, 3)
+      .map(entry => ({
+        ...entry,
+        date: entry.at
+          ? formatAccessDate(entry.at)
+          : entry.date,
+      }))
   } catch {
-    return [];
+    return []
   }
 }
 
 function rememberAccess(
-  card: ReturnType<typeof styleForRole> & { id: string | number; name: string },
+  card: ReturnType<typeof styleForRole> & {
+    id: string | number
+    name: string
+  },
 ) {
-  if (typeof window === "undefined") return;
-  const next: Array<LastAccessEntry & { at: string }> = [
+  if (import.meta.server || !lastAccessKey.value) return
+
+  const next: LastAccessEntry[] = [
     {
       id: card.id,
       project: card.name,
@@ -103,172 +143,157 @@ function rememberAccess(
       icon: card.icon,
       iconClass: card.iconColor,
       badgeClass: card.historyBadgeClass,
-      date: "Hoje",
+      date: 'Hoje',
       at: new Date().toISOString(),
     },
-    ...readLastAccess()
-      .filter((item) => String(item.id) !== String(card.id))
-      .map((item) => ({ ...item, at: new Date().toISOString() })),
-  ].slice(0, 3);
-  localStorage.setItem(LAST_ACCESS_KEY, JSON.stringify(next));
+    ...readLastAccess().filter(
+      item => String(item.id) !== String(card.id),
+    ),
+  ].slice(0, 3)
+
+  try {
+    localStorage.setItem(
+      lastAccessKey.value,
+      JSON.stringify(next),
+    )
+
+    lastAccess.value = next
+  } catch {
+    // Falhas no armazenamento não impedem o acesso.
+  }
 }
 
 function styleForRole(roleRaw: string) {
-  const role = (roleRaw || "colaborador").toLowerCase();
+  const role = (roleRaw || 'colaborador').toLowerCase()
 
-  if (role === "admin" || role === "administrador") {
+  if (role === 'admin' || role === 'administrador') {
     return {
-      role: "admin",
-      roleLabel: "Admin",
-      displayName: "Painel Administrativo",
-      roleDesc: "Acesso total ao sistema",
-      icon: "i-heroicons-folder",
-      iconBg: "bg-rose-500",
-      iconColor: "text-rose-200",
-      badgeIcon: "i-lucide-crown",
-      badgeClass: "text-rose-500",
-      borderClass: "border-rose-500",
-      roleDescClass: "text-rose-500",
-      btnClass:
-        "bg-rose-500 hover:bg-rose-600 text-slate-50 border-transparent shadow-sm",
+      role: 'admin',
+      roleLabel: 'Admin',
+      displayName: 'Painel Administrativo',
+      roleDesc: 'Acesso total ao sistema',
+      icon: 'i-lucide-folder',
+      iconBg: 'bg-rose-200',
+      iconColor: 'text-[#ef4444]',
+      badgeIcon: 'i-lucide-crown',
+      badgeClass: 'text-[#f43f5e]',
+      borderClass: 'border-[#fecaca]',
+      roleDescClass: 'text-[#ef4444]',
+      btnClass: 'bg-[#dc2626] hover:bg-[#b91c1c] text-white border-transparent shadow-sm',
       desc: null as string | null,
       perms: [
-        { label: "Gerenciar usuários e permissões", icon: "i-heroicons-users" },
-        { label: "Configurar projetos e fluxos", icon: "i-heroicons-cog-8-tooth" },
-        {
-          label: "Relatórios e métricas globais",
-          icon: "i-lucide-bar-chart-2",
-        },
+        { label: 'Gerenciar usuários e permissões', icon: 'i-lucide-users' },
+        { label: 'Configurar projetos e fluxos', icon: 'i-lucide-settings' },
+        { label: 'Relatórios e métricas globais', icon: 'i-lucide-bar-chart-2' },
       ],
-      historyBadgeClass: "bg-rose-500 text-rose-500",
-    };
+      historyBadgeClass: 'bg-rose-50 text-rose-500',
+    }
   }
 
-  if (role === "gestor") {
+  if (role === 'gestor') {
     return {
-      role: "gestor",
-      roleLabel: "Gestor",
+      role: 'gestor',
+      roleLabel: 'Gestor',
       displayName: null as string | null,
-      roleDesc: "Gestor",
-      icon: "i-lucide-monitor",
-      iconBg: "bg-fuchsia-500",
-      iconColor: "text-fuchsia-200",
-      badgeIcon: "i-lucide-user",
-      badgeClass: "text-fuchsia-500",
-      borderClass: "border-fuchsia-500",
-      roleDescClass: "text-fuchsia-500",
-      btnClass:
-        "bg-fuchsia-500 hover:bg-fuchsia-600 text-fuchsia-200 border-fuchsia-500",
-      desc: "Gerencia tarefas, prazos e equipe deste projeto.",
+      roleDesc: 'Gestor',
+      icon: 'i-lucide-monitor',
+      iconBg: 'bg-[#f3e8ff]',
+      iconColor: 'text-[#d946ef]',
+      badgeIcon: 'i-lucide-user',
+      badgeClass: 'text-[#d946ef]',
+      borderClass: 'border-[#f3e8ff]',
+      roleDescClass: 'text-[#d946ef]',
+      btnClass: 'bg-white hover:bg-[#faf5ff] text-[#c026d3] border-[#e879f9]',
+      desc: 'Gerencia tarefas, prazos e equipe deste projeto.',
       perms: null as { label: string; icon: string }[] | null,
-      historyBadgeClass: "bg-fuchsia-50 text-fuchsia-500",
-    };
+      historyBadgeClass: 'bg-fuchsia-50 text-fuchsia-500',
+    }
   }
 
-  if (role === "visualizador") {
+  if (role === 'visualizador') {
     return {
-      role: "colaborador",
-      roleLabel: "Visualizador",
+      role: 'colaborador',
+      roleLabel: 'Visualizador',
       displayName: null,
-      roleDesc: "Acesso total ao sistema",
-      icon: "i-lucide-megaphone",
-      iconBg: "bg-[#e0f2fe]",
-      iconColor: "text-[#38bdf8]",
-      badgeIcon: "i-lucide-eye",
-      badgeClass: "text-[#38bdf8]",
-      borderClass: "border-[#e0f2fe]",
-      roleDescClass: "text-[#38bdf8]",
-      btnClass: "bg-white hover:bg-[#f0f9ff] text-[#0284c7] border-[#7dd3fc]",
-      desc: "Visualize o andamento das tarefas e acompanhe o progresso.",
+      roleDesc: 'Acesso total ao sistema',
+      icon: 'i-lucide-megaphone',
+      iconBg: 'bg-[#e0f2fe]',
+      iconColor: 'text-[#38bdf8]',
+      badgeIcon: 'i-lucide-eye',
+      badgeClass: 'text-[#38bdf8]',
+      borderClass: 'border-[#e0f2fe]',
+      roleDescClass: 'text-[#38bdf8]',
+      btnClass: 'bg-white hover:bg-[#f0f9ff] text-[#0284c7] border-[#7dd3fc]',
+      desc: 'Visualize o andamento das tarefas e acompanhe o progresso.',
       perms: null,
-      historyBadgeClass: "bg-sky-50 text-sky-500",
-    };
+      historyBadgeClass: 'bg-sky-50 text-sky-500',
+    }
   }
 
   return {
-    role: "colaborador",
-    roleLabel: "Colaborador",
+    role: 'colaborador',
+    roleLabel: 'Colaborador',
     displayName: null,
-    roleDesc: "Colaborador",
-    icon: "i-lucide-smartphone",
-    iconBg: "bg-amber-500",
-    iconColor: "text-amber-100",
-    badgeIcon: "i-lucide-user",
-    badgeClass: "text-amber-500",
-    borderClass: "border-amber-500",
-    roleDescClass: "text-amber-500",
-    btnClass: "bg-amber-500 hover:bg-amber-600 text-amber-100 border-amber-500",
-    desc: "Acompanhe e execute suas tarefas neste projeto.",
+    roleDesc: 'Colaborador',
+    icon: 'i-lucide-smartphone',
+    iconBg: 'bg-[#fff7ed]',
+    iconColor: 'text-[#fb923c]',
+    badgeIcon: 'i-lucide-user',
+    badgeClass: 'text-[#fb923c]',
+    borderClass: 'border-[#ffedd5]',
+    roleDescClass: 'text-[#f59e0b]',
+    btnClass: 'bg-white hover:bg-[#fffbeb] text-[#d97706] border-[#fdba74]',
+    desc: 'Acompanhe e execute suas tarefas neste projeto.',
     perms: null,
-    historyBadgeClass: "bg-amber-50 text-amber-500",
-  };
+    historyBadgeClass: 'bg-amber-50 text-amber-500',
+  }
 }
 
 const projects = computed(() => {
   return myWorkspaces.value.map((w) => {
-    const style = styleForRole(w.role);
+    const style = styleForRole(w.role)
     return {
       id: w.id,
-      name: style.displayName || w.nome,
+      name: w.nome,
       workspaceName: w.nome,
       ...style,
-    };
-  });
-});
+    }
+  })
+})
 
-const fallbackLastAccess = computed(() => {
-  if (lastAccess.value.length) return lastAccess.value;
-  return projects.value.slice(0, 3).map((item) => ({
-    id: item.id,
-    project: item.workspaceName,
-    role: item.roleLabel,
-    icon: item.icon,
-    iconClass: item.iconColor,
-    badgeClass: item.historyBadgeClass,
-    date: "Acesso recente",
-  }));
-});
+const fallbackLastAccess = computed(() => lastAccess.value)
 
-async function enterWorkspace(workspaceId: string | number, role: string) {
-  const card = projects.value.find((p) => String(p.id) === String(workspaceId));
-  if (card) rememberAccess(card);
+async function enterWorkspace(
+  workspaceId: string | number,
+  role: string,
+) {
+  const card = projects.value.find(
+    p => String(p.id) === String(workspaceId),
+  )
 
-  selectWorkspace(workspaceId);
+  if (!card) return
 
-  const { clearTasksState, fetchTasksFromSupabase } =
-    await import("~/composables/useTasksData");
-  clearTasksState();
-  fetchTasksFromSupabase(true);
+  if (!selectWorkspace(workspaceId)) return
 
-  const { clearProjectsState, fetchUserProjectsFromSupabase } =
-    await import("~/composables/useUserProjects");
-  clearProjectsState();
-  void fetchUserProjectsFromSupabase(true);
+  clearTasksState()
+  clearProjectsState()
 
-  navigateTo(`/${role.toLowerCase()}`);
+  rememberAccess({
+    ...card,
+    name: card.workspaceName,
+  })
+
+  const targetRoute = auth.resolveRoleRoute(card.role)
+
+  await navigateTo(targetRoute)
 }
 
-const auth = useAuth();
-
-const isAdmin = computed(() => {
-  const role = (
-    auth.user.value?.app_role ||
-    auth.user.value?.role ||
-    (auth.user.value as any)?.role_label ||
-    ""
-  )
-    .toLowerCase()
-    .trim();
-
-  return role === "admin" || role === "administrador";
-});
-
-const showCreateWorkspace = ref(false);
+const showCreateWorkspace = ref(false)
 
 const newWorkspace = ref({
-  nome: "",
-  descricao: "",
-});
+  nome: '',
+  descricao: '',
+})
 </script>
 
 <template>
@@ -359,14 +384,14 @@ const newWorkspace = ref({
         </div>
 
         <p
-          v-else-if="!projects.length"
+          v-if="!isLoading && !projects.length"
           class="rounded-xl bg-slate-50 px-4 py-10 text-center text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-400"
         >
           Você ainda não pertence a nenhum workspace.
         </p>
 
         <div
-          v-else
+          v-if="!isLoading"
           class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
           <article
@@ -442,7 +467,7 @@ const newWorkspace = ref({
           </article>
           <!-- Botão exclusivo do administrador -->
           <button
-            v-if="isAdmin"
+
             type="button"
             class="flex min-h-73 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/50 p-5 text-center transition-all hover:border-rose-400 hover:bg-rose-50/50 dark:border-slate-700 dark:bg-slate-900/50 dark:hover:border-rose-500 dark:hover:bg-rose-950/20"
             @click="showCreateWorkspace = true"
@@ -506,15 +531,15 @@ const newWorkspace = ref({
                     color="neutral"
                     variant="ghost"
                     label="Cancelar"
-                    @click="showCreateWorkspace = false"
+                    @click="() => {showCreateWorkspace = false}"
                   />
 
                   <UButton
                     color="error"
                     icon="i-lucide-plus"
                     label="Criar workspace"
-                    :disabled="!newWorkspace.nome.trim()"
-                    @click="createWorkspace"
+                    disabled
+
                   />
                 </div>
               </div>

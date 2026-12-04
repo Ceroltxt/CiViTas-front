@@ -183,6 +183,11 @@ export interface ProjectProgress {
   name: string
   progress: number
   color: string
+  completedTasks?: number
+  totalTasks?: number
+  description?: string
+  prioridade?: PriorityKey
+  data_previsao_fim?: string
   teams?: ProjectTeam[]
   gestor?: {
     id: string
