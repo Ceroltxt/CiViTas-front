@@ -159,7 +159,7 @@ const displayedAuditLog = computed(() => {
 </script>
 
 <template>
-  <div class="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-6 lg:p-10">
+  <div class="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden p-3 sm:p-6 lg:p-10">
     <!-- Backdrop -->
     <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" @click="goBack"></div>
 
@@ -175,9 +175,9 @@ const displayedAuditLog = computed(() => {
       <UButton color="white" icon="i-heroicons-arrow-left" @click="goBack">Voltar</UButton>
     </div>
 
-    <div v-else class="relative z-10 w-full h-full max-w-[1600px] bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
+    <div v-else class="relative z-10 w-full h-[calc(100dvh-1.5rem)] sm:h-[calc(100dvh-3rem)] lg:h-[calc(100dvh-5rem)] max-w-[1600px] min-h-0 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
       <!-- Cabeçalho -->
-      <div class="flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 sm:px-6 py-2.5 text-xs text-slate-500 gap-2">
+      <div class="shrink-0 flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 sm:px-6 py-2.5 text-xs text-slate-500 gap-2">
         <div class="flex items-center gap-2">
           <UIcon name="i-heroicons-briefcase" class="size-3.5" />
           <span>{{ task.project || 'Nova Praça Central' }}</span>
@@ -192,9 +192,9 @@ const displayedAuditLog = computed(() => {
       </div>
 
       <!-- Corpo -->
-      <div class="flex flex-col lg:flex-row flex-1 overflow-hidden">
+      <div class="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
         <!-- Esquerdo -->
-        <div class="flex-1 p-6 sm:p-8 lg:border-r border-slate-100 dark:border-slate-800 overflow-y-auto scroll-thin">
+        <div class="min-h-0 min-w-0 flex-1 overflow-y-auto scroll-thin p-6 sm:p-8 lg:border-r border-slate-100 dark:border-slate-800">
           <div class="flex items-center gap-2 mb-3 text-xs text-slate-400 font-medium uppercase tracking-wider">
             <UIcon name="i-heroicons-check-circle" class="size-4" /> Tarefa • #{{ task.id }}
           </div>
@@ -304,8 +304,8 @@ const displayedAuditLog = computed(() => {
         </div>
 
         <!-- Direito (Histórico de Auditoria & Comentários) -->
-        <div class="w-full lg:w-[360px] xl:w-[420px] bg-slate-50/50 dark:bg-slate-900/30 flex flex-col border-t lg:border-t-0 border-slate-100 dark:border-slate-800">
-          <div class="p-4 sm:p-6 flex-1 overflow-y-auto scroll-thin">
+        <div class="flex h-[40%] min-h-[200px] max-h-[45%] w-full shrink-0 flex-col overflow-hidden border-t border-slate-100 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-900/30 lg:h-auto lg:max-h-none lg:min-h-0 lg:w-[360px] xl:w-[420px] lg:border-t-0">
+          <div class="min-h-0 flex-1 overflow-y-auto scroll-thin p-4 sm:p-6">
             <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-6 flex items-center gap-2">
               <UIcon name="i-heroicons-chat-bubble-left-right" class="size-4 text-orange-500" /> Histórico & Atividade
             </h3>
@@ -342,7 +342,7 @@ const displayedAuditLog = computed(() => {
           </div>
           
           <!-- Formulário de Comentários -->
-          <div class="p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 mt-auto">
+          <div class="shrink-0 p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 mt-auto">
             <div class="relative flex gap-2">
               <input 
                 v-model="newComment"
