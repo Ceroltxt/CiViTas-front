@@ -198,7 +198,7 @@ const displayedAuditLog = computed(() => {
           <div class="flex items-center gap-2 mb-3 text-xs text-slate-400 font-medium uppercase tracking-wider">
             <UIcon name="i-heroicons-check-circle" class="size-4" /> Tarefa • #{{ task.id }}
           </div>
-          
+
           <div class="mb-8">
             <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white inline-block">
               {{ task.title }}
@@ -211,7 +211,7 @@ const displayedAuditLog = computed(() => {
               <span class="text-sm text-slate-500 w-28 flex items-center gap-2"><UIcon name="i-heroicons-play-circle" class="size-4" /> Status</span>
               <UiStatusBadge :status="task.status" />
             </div>
-            
+
             <div class="flex items-center gap-4">
               <span class="text-sm text-slate-500 w-28 flex items-center gap-2"><UIcon name="i-heroicons-users" class="size-4" /> Responsável</span>
               <div class="flex items-center gap-1.5">
@@ -219,12 +219,12 @@ const displayedAuditLog = computed(() => {
                 <span class="text-sm font-medium text-slate-700 dark:text-slate-300 ml-1">{{ task.assignees?.[0]?.name || 'Costa Neves' }}</span>
               </div>
             </div>
-            
+
             <div class="flex items-center gap-4">
               <span class="text-sm text-slate-500 w-28 flex items-center gap-2"><UIcon name="i-heroicons-flag" class="size-4" /> Prioridade</span>
               <UiPriorityBadge :priority="task.priority || 'baixa'" />
             </div>
-            
+
             <div class="flex items-center gap-4">
               <span class="text-sm text-slate-500 w-28 flex items-center gap-2"><UIcon name="i-heroicons-calendar-days" class="size-4" /> Prazo</span>
               <div class="text-sm font-medium flex items-center gap-1" :class="task.status === 'atrasado' ? 'text-red-600' : 'text-slate-700 dark:text-slate-300'">
@@ -270,23 +270,23 @@ const displayedAuditLog = computed(() => {
                 Minhas Subtarefas <span class="text-slate-400 font-normal ml-1">({{ task.subtasks?.length || 0 }})</span>
               </h3>
             </div>
-            
+
             <UiProgressBar v-if="task.subtasks?.length" :value="progress" color="bg-emerald-500" class="mb-4 h-1.5" />
 
             <div class="space-y-2">
-              <div 
-                v-for="subtask in task.subtasks" 
+              <div
+                v-for="subtask in task.subtasks"
                 :key="subtask.id"
                 class="flex items-center gap-3 px-3 py-2.5 bg-slate-50/70 dark:bg-slate-800/40 rounded-lg border border-slate-100 dark:border-slate-800"
               >
-                <input 
-                  type="checkbox" 
+                <input
+                  type="checkbox"
                   :checked="subtask.completed"
                   class="size-4 rounded accent-orange-500 cursor-pointer"
                   @change="onToggleSubtask(subtask.id)"
                 />
-                <span 
-                  class="text-sm flex-1 truncate" 
+                <span
+                  class="text-sm flex-1 truncate"
                   :class="subtask.completed ? 'text-slate-400 line-through' : 'text-slate-700 dark:text-slate-200'"
                 >
                   {{ subtask.title }}
@@ -309,11 +309,11 @@ const displayedAuditLog = computed(() => {
             <h3 class="text-sm font-semibold text-slate-800 dark:text-slate-200 mb-6 flex items-center gap-2">
               <UIcon name="i-heroicons-chat-bubble-left-right" class="size-4 text-orange-500" /> Histórico & Atividade
             </h3>
-            
+
             <div v-if="!displayedAuditLog.length" class="text-center py-8">
               <p class="text-sm text-slate-500">Nenhum evento registrado ainda.</p>
             </div>
-            
+
             <div v-else class="space-y-4 relative before:absolute before:inset-y-0 before:left-[11px] before:w-px before:bg-slate-200 dark:before:bg-slate-700">
               <div v-for="entry in displayedAuditLog" :key="entry.id" class="flex gap-3 relative">
                 <div class="size-6 rounded-full flex items-center justify-center shrink-0 z-10 bg-orange-100 text-orange-600 dark:bg-orange-950 dark:text-orange-300">
@@ -330,9 +330,9 @@ const displayedAuditLog = computed(() => {
                 </div>
               </div>
             </div>
-            
+
             <div v-if="task.auditLog && task.auditLog.length > 5" class="mt-6 text-center border-t border-slate-200 dark:border-slate-700/50 pt-4">
-              <button 
+              <button
                 class="text-xs font-medium text-orange-500 hover:underline"
                 @click="showAllAudit = !showAllAudit"
               >
@@ -340,14 +340,14 @@ const displayedAuditLog = computed(() => {
               </button>
             </div>
           </div>
-          
+
           <!-- Formulário de Comentários -->
           <div class="shrink-0 p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 mt-auto">
             <div class="relative flex gap-2">
-              <input 
+              <input
                 v-model="newComment"
-                type="text" 
-                placeholder="Adicionar comentário..." 
+                type="text"
+                placeholder="Adicionar comentário..."
                 class="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg pl-3 pr-10 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
                 @keyup.enter="addComment"
               />
