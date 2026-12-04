@@ -184,6 +184,10 @@ export interface ProjectProgress {
   progress: number
   color: string
   teams?: ProjectTeam[]
+  gestor?: {
+    id: string
+    name: string
+  } | null
 }
 
 export interface TeamSummary {
