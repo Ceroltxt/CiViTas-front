@@ -14,7 +14,6 @@ import type {
   AdminDashboardOverview,
   AdminMetric,
   AgendaItem,
-  AuditLog,
   CalendarEvent,
   CollaboratorStats,
   CurrentProject,
@@ -1373,16 +1372,6 @@ export const mockCalendarEvents: CalendarEvent[] = [
 
 /* --------------------------------------------------------------- Relatórios */
 
-export function mockAuditLogs(count = 10): AuditLog[] {
-  return Array.from({ length: count }, (_, i) => ({
-    id: `log-${i + 1}`,
-    date: '23/01/2001',
-    user: 'Dimitri',
-    action: i % 2 === 0 ? 'Update Sem Where' : 'Update Where',
-    details: 'Não sabe usar SQL...',
-    language: '---',
-  }))
-}
 
 /* --------------------------------------------------------- Dashboard ADMIN */
 
