@@ -1,125 +1,215 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useApi } from '~/composables/useApi'
+import { useAuditLogs, useAuditLogFilters } from '~/composables/useAuditLogs'
+import { ENDPOINTS } from '~/services/endpoints'
+import type { AuditLog, AuditLogFilterOption } from '~/types'
+import type { AuditLogQuery } from '~/services'
 
 definePageMeta({ sidebarWidget: 'none' })
 
+const { downloadCsv } = useApi()
+
 const perPage = ref(10)
+const currentPage = ref(1)
 const view = ref<'list' | 'grid'>('list')
 
-const selectedProjeto = ref('Todos')
-const selectedEquipe = ref('Todas')
-const selectedGestor = ref('Todos')
-const selectedTarefa = ref('Todas')
-const selectedPeriodo = ref('Todos')
+const selectedProjeto = ref('todos')
+const selectedEquipe = ref('todas')
+const selectedGestor = ref('todos')
+const selectedTarefa = ref('todas')
+const selectedPeriodo = ref('')
 
-const projetoItems = ['Todos', 'Plataforma E-commerce', 'Civitas Mobile', 'Sistema de Logística', 'Plataforma MEI', 'Portal do Cliente']
-const equipeItems = ['Todas', 'FrontEnd', 'BackEnd', 'DataBase', 'Criptografia']
-const gestorItems = ['Todos', 'Beatriz Milani', 'Pedro Nascimento']
-const tarefaItems = ['Todas', 'Dashboard Admin', 'Ajuste na API', 'Definição de Métricas', 'diagrama.png', 'Levantamento']
-const periodoItems = ['Todos', 'Últimos 7 dias', 'Últimos 30 dias']
+const logs = ref<AuditLog[]>([])
+const projetos = ref<AuditLogFilterOption[]>([])
+const equipes = ref<AuditLogFilterOption[]>([])
+const gestores = ref<AuditLogFilterOption[]>([])
+const tarefas = ref<AuditLogFilterOption[]>([])
 
-// Logs showing both collaborator (Costa Neves) and gestor actions
-const baseLogs = [
-  {
-    date: '06/06/2026',
-    user: 'Pedro Nascimento',
-    action: 'Nova Tarefa',
-    actionColor: 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300',
-    details: 'Criou a tarefa "Ajuste na API"',
-    project: 'Civitas Mobile',
-    team: 'BackEnd',
-    manager: 'Pedro Nascimento',
-    status: 'Pendentes',
-    statusColor: 'text-amber-600 dark:text-amber-400'
-  },
-  {
-    date: '05/06/2026',
-    user: 'Costa Neves',
-    action: 'Status Atualizado',
-    actionColor: 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-    details: 'Enviou a tarefa "Layout Tela Inicial" para Revisão',
-    project: 'Plataforma E-commerce',
-    team: 'FrontEnd',
-    manager: 'Beatriz Milani',
-    status: 'Concluídas',
-    statusColor: 'text-emerald-600 dark:text-emerald-400'
-  },
-  {
-    date: '04/06/2026',
-    user: 'Pedro Nascimento',
-    action: 'Prazo Alterado',
-    actionColor: 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-    details: 'Alterou o vencimento da tarefa "Levantamento" para 20/06',
-    project: 'Portal do Cliente',
-    team: 'Criptografia',
-    manager: 'Pedro Nascimento',
-    status: 'Atrasadas',
-    statusColor: 'text-rose-600 dark:text-rose-400'
-  },
-  {
-    date: '02/06/2026',
-    user: 'Costa Neves',
-    action: 'Comentário Adicionado',
-    actionColor: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-    details: 'Comentou na tarefa "Ajuste na API"',
-    project: 'Civitas Mobile',
-    team: 'BackEnd',
-    manager: 'Pedro Nascimento',
-    status: 'Pendentes',
-    statusColor: 'text-amber-600 dark:text-amber-400'
-  },
-  {
-    date: '30/05/2026',
-    user: 'Beatriz Milani',
-    action: 'Nova Tarefa',
-    actionColor: 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300',
-    details: 'Criou a tarefa "Definição de Métricas"',
-    project: 'Sistema de Logística',
-    team: 'DataBase',
-    manager: 'Pedro Nascimento',
-    status: 'Pendentes',
-    statusColor: 'text-amber-600 dark:text-amber-400'
-  },
-  {
-    date: '27/05/2026',
-    user: 'Costa Neves',
-    action: 'Arquivo Anexado',
-    actionColor: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
-    details: 'Adicionou o arquivo "diagrama.png" ao projeto',
-    project: 'Plataforma MEI',
-    team: 'FrontEnd',
-    manager: 'Beatriz Milani',
-    status: 'Pendentes',
-    statusColor: 'text-amber-600 dark:text-amber-400'
+const loading = ref(false)
+const exportando = ref(false)
+const erro = ref('')
+
+const projetoItems = computed(() => [
+  { label: 'Todos', value: 'todos' },
+  ...projetos.value.map(item => ({ label: item.name, value: item.id })),
+])
+
+const equipeItems = computed(() => [
+  { label: 'Todas', value: 'todas' },
+  ...equipes.value.map(item => ({ label: item.name, value: item.id })),
+])
+
+const gestorItems = computed(() => [
+  { label: 'Todos', value: 'todos' },
+  ...gestores.value.map(item => ({ label: item.name, value: item.id })),
+])
+
+const tarefaItems = computed(() => [
+  { label: 'Todas', value: 'todas' },
+  ...tarefas.value.map(item => ({ label: item.name, value: item.id })),
+])
+
+const periodoItems = [
+  { label: 'Todos', value: '' },
+  { label: 'Últimos 7 dias', value: '7' },
+  { label: 'Últimos 30 dias', value: '30' },
+]
+
+function formatDate(date: Date): string {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+function buildQuery(): AuditLogQuery {
+  const query: AuditLogQuery = {}
+
+  if (selectedProjeto.value !== 'todos') {
+    query.project_id = selectedProjeto.value
   }
-]
 
-// Duplicate mock logs list to showcase pagination up to 50 items
-const logs = [
-  ...baseLogs,
-  ...baseLogs.map((l) => ({ ...l, date: '21/05/2026', details: l.details + ' (histórico)' })),
-  ...baseLogs.map((l) => ({ ...l, date: '15/05/2026', details: l.details + ' (anterior)' })),
-  ...baseLogs.map((l) => ({ ...l, date: '10/05/2026', details: l.details + ' (antigo)' })),
-  ...baseLogs.map((l) => ({ ...l, date: '01/05/2026', details: l.details + ' (arquivado)' }))
-]
+  if (selectedEquipe.value !== 'todas') {
+    query.team_id = selectedEquipe.value
+  }
 
-const filteredLogs = computed(() => {
-  return logs.filter((l) => {
-    if (selectedProjeto.value !== 'Todos' && l.project !== selectedProjeto.value) return false
-    if (selectedEquipe.value !== 'Todas' && l.team !== selectedEquipe.value) return false
-    if (selectedGestor.value !== 'Todos' && l.manager !== selectedGestor.value) return false
-    if (selectedTarefa.value !== 'Todas' && !l.details.toLowerCase().includes(selectedTarefa.value.toLowerCase())) return false
-    return true
-  })
-})
+  if (selectedGestor.value !== 'todos') {
+    query.manager_id = selectedGestor.value
+  }
+
+  if (selectedTarefa.value !== 'todas') {
+    query.task_id = selectedTarefa.value
+  }
+
+  if (selectedPeriodo.value) {
+    const endDate = new Date()
+    const startDate = new Date()
+    startDate.setDate(startDate.getDate() - Number(selectedPeriodo.value) + 1)
+
+    query.start_date = formatDate(startDate)
+    query.end_date = formatDate(endDate)
+  }
+
+  return query
+}
+
+async function loadFilters() {
+  const options = await useAuditLogFilters()
+
+  projetos.value = options.projects
+  equipes.value = options.teams
+  gestores.value = options.managers
+  tarefas.value = options.tasks
+}
+
+async function loadLogs() {
+  loading.value = true
+  erro.value = ''
+
+  try {
+    logs.value = await useAuditLogs(buildQuery(), 100)
+  } catch (error) {
+    console.error('Erro ao carregar registros de auditoria:', error)
+    logs.value = []
+    erro.value = 'Não foi possível carregar o histórico de auditoria.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function exportLogs() {
+  exportando.value = true
+  erro.value = ''
+
+  try {
+    const query: Record<string, unknown> = { ...buildQuery() }
+    await downloadCsv(ENDPOINTS.auditLogsExport, query)
+  } catch (error) {
+    console.error('Erro ao exportar registros de auditoria:', error)
+    erro.value = 'Não foi possível exportar os registros de auditoria.'
+  } finally {
+    exportando.value = false
+  }
+}
+
+function actionColor(action: string): string {
+  const normalized = action.toLowerCase()
+
+  if (normalized.includes('cria') || normalized.includes('nova')) {
+    return 'bg-violet-50 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300'
+  }
+
+  if (normalized.includes('status')) {
+    return 'bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300'
+  }
+
+  if (normalized.includes('prazo') || normalized.includes('data')) {
+    return 'bg-orange-50 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300'
+  }
+
+  return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+}
+
+function statusColor(status: string): string {
+  const normalized = status.toLowerCase()
+
+  if (normalized.includes('conclu')) {
+    return 'text-emerald-600 dark:text-emerald-400'
+  }
+
+  if (normalized.includes('atras')) {
+    return 'text-rose-600 dark:text-rose-400'
+  }
+
+  if (normalized.includes('pend')) {
+    return 'text-amber-600 dark:text-amber-400'
+  }
+
+  return 'text-slate-500 dark:text-slate-400'
+}
+
+const totalPages = computed(() =>
+  Math.max(1, Math.ceil(logs.value.length / Number(perPage.value))),
+)
 
 const paginatedLogs = computed(() => {
-  return filteredLogs.value.slice(0, Number(perPage.value))
+  const start = (currentPage.value - 1) * Number(perPage.value)
+
+  return logs.value.slice(start, start + Number(perPage.value))
 })
 
-function exportLogs() {
-  alert('Logs exportados com sucesso!')
+function previousPage() {
+  currentPage.value = Math.max(1, currentPage.value - 1)
 }
+
+function nextPage() {
+  currentPage.value = Math.min(totalPages.value, currentPage.value + 1)
+}
+
+watch(
+  [selectedProjeto, selectedEquipe, selectedGestor, selectedTarefa, selectedPeriodo],
+  () => {
+    currentPage.value = 1
+    loadLogs()
+  },
+)
+
+watch(perPage, () => {
+  currentPage.value = 1
+})
+
+onMounted(async () => {
+  try {
+    await loadFilters()
+  } catch (error) {
+    console.error('Erro ao carregar opções dos filtros:', error)
+    erro.value = 'Não foi possível carregar as opções dos filtros.'
+  }
+
+  await loadLogs()
+})
 </script>
 
 <template>
@@ -137,6 +227,8 @@ function exportLogs() {
           variant="outline"
           icon="i-heroicons-arrow-down-tray"
           label="Exportar Logs"
+          :loading="exportando"
+          :disabled="loading || logs.length === 0"
           class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
           @click="exportLogs"
         />
@@ -144,7 +236,11 @@ function exportLogs() {
         <div class="h-6 w-px bg-slate-200 dark:bg-slate-800" />
 
         <span class="text-sm text-slate-500 font-medium">Itens:</span>
-        <USelect v-model="perPage" :items="[5, 10, 25, 50]" class="w-18 border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer" />
+        <USelect
+          v-model="perPage"
+          :items="[5, 10, 25, 50]"
+          class="w-18 border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
+        />
 
         <div class="flex overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700">
           <button
@@ -175,7 +271,6 @@ function exportLogs() {
     <UiSectionCard class="p-0!">
       <!-- Filtros -->
       <div class="grid grid-cols-2 gap-4 p-5 md:grid-cols-3 lg:grid-cols-5 border-b border-slate-100 dark:border-slate-800">
-        <!-- Projetos -->
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Projetos</label>
           <USelect
@@ -186,7 +281,6 @@ function exportLogs() {
           />
         </div>
 
-        <!-- Equipes -->
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Equipes</label>
           <USelect
@@ -197,7 +291,6 @@ function exportLogs() {
           />
         </div>
 
-        <!-- Gestores -->
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Gestores</label>
           <USelect
@@ -208,7 +301,6 @@ function exportLogs() {
           />
         </div>
 
-        <!-- Tarefas -->
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Tarefas</label>
           <USelect
@@ -219,7 +311,6 @@ function exportLogs() {
           />
         </div>
 
-        <!-- Período -->
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Período</label>
           <USelect
@@ -229,6 +320,10 @@ function exportLogs() {
             class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
           />
         </div>
+      </div>
+
+      <div v-if="erro" class="px-5 py-3 text-sm text-rose-600 dark:text-rose-400">
+        {{ erro }}
       </div>
 
       <!-- Tabela / Lista -->
@@ -242,65 +337,65 @@ function exportLogs() {
               <th class="px-6 py-4">Detalhes</th>
               <th class="px-6 py-4">Contexto</th>
               <th class="px-6 py-4">Gestão</th>
-              <th class="px-6 py-4"><span class="sr-only">Ações</span></th>
             </tr>
           </thead>
+
           <tbody>
             <tr
-              v-for="(log, index) in paginatedLogs"
-              :key="index"
+              v-for="log in paginatedLogs"
+              :key="log.id"
               class="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/50 dark:hover:bg-slate-800/20"
             >
-              <!-- Data -->
-              <td class="px-6 py-5 text-slate-600 dark:text-slate-300 font-medium">
+              <td class="px-6 py-5 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap">
                 {{ log.date }}
               </td>
-              <!-- Usuário -->
+
               <td class="px-6 py-5 text-slate-600 dark:text-slate-300">
                 {{ log.user }}
               </td>
-              <!-- Ação -->
+
               <td class="px-6 py-5">
-                <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold" :class="log.actionColor">
+                <span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold" :class="actionColor(log.action)">
                   {{ log.action }}
                 </span>
               </td>
-              <!-- Detalhes -->
+
               <td class="px-6 py-5 text-slate-600 dark:text-slate-300 max-w-xs font-medium">
-                {{ log.details }}
+                {{ log.details || '—' }}
               </td>
-              <!-- Contexto -->
+
               <td class="px-6 py-5 text-slate-500 dark:text-slate-400 space-y-1 text-xs font-semibold">
                 <div class="flex items-center gap-1.5">
                   <UIcon name="i-heroicons-briefcase" class="size-4 shrink-0 text-slate-400" />
-                  <span>{{ log.project }}</span>
+                  <span>{{ log.project || '—' }}</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                   <UIcon name="i-heroicons-user-group" class="size-4 shrink-0 text-slate-400" />
-                  <span>{{ log.team }}</span>
+                  <span>{{ log.team || '—' }}</span>
                 </div>
               </td>
-              <!-- Gestão -->
+
               <td class="px-6 py-5 text-slate-500 dark:text-slate-400 space-y-1 text-xs font-semibold">
                 <div class="flex items-center gap-1.5">
                   <UIcon name="i-heroicons-user" class="size-4 shrink-0 text-slate-400" />
-                  <span>{{ log.manager }}</span>
+                  <span>{{ log.manager || '—' }}</span>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <UIcon name="i-heroicons-tag" class="size-4 shrink-0" :class="log.statusColor" />
-                  <span>{{ log.status }}</span>
+                  <UIcon name="i-heroicons-tag" class="size-4 shrink-0" :class="statusColor(log.status)" />
+                  <span>{{ log.status || '—' }}</span>
                 </div>
               </td>
-              <!-- Ações -->
-              <td class="px-6 py-5 text-right">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors"
-                  @click="exportLogs"
-                >
-                  <UIcon name="i-heroicons-arrow-down-tray" class="size-4" />
-                  Exportar
-                </button>
+            </tr>
+
+            <tr v-if="!loading && paginatedLogs.length === 0">
+              <td colspan="6" class="px-6 py-10 text-center text-slate-400">
+                Nenhum registro de auditoria encontrado.
+              </td>
+            </tr>
+
+            <tr v-if="loading">
+              <td colspan="6" class="px-6 py-10 text-center text-slate-400">
+                Carregando registros...
               </td>
             </tr>
           </tbody>
@@ -310,47 +405,80 @@ function exportLogs() {
       <!-- Grade / Grid -->
       <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 p-5">
         <div
-          v-for="(log, index) in paginatedLogs"
-          :key="index"
+          v-for="log in paginatedLogs"
+          :key="log.id"
           class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-xl shadow-sm hover:shadow-md transition-all"
         >
-          <div class="flex items-center justify-between mb-3 border-b border-slate-100 dark:border-slate-800 pb-2">
+          <div class="flex items-center justify-between mb-3 border-b border-slate-100 dark:border-slate-800 pb-2 gap-2">
             <span class="text-xs font-bold text-slate-400">{{ log.date }}</span>
             <span class="text-xs font-bold text-slate-500">{{ log.user }}</span>
           </div>
+
           <div class="mb-3">
-            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="log.actionColor">
+            <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="actionColor(log.action)">
               {{ log.action }}
             </span>
           </div>
-          <p class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">{{ log.details }}</p>
+
+          <p class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-4">
+            {{ log.details || '—' }}
+          </p>
+
           <div class="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-slate-400">Projeto:</span>
-              <span>{{ log.project }}</span>
+              <span>{{ log.project || '—' }}</span>
             </div>
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-slate-400">Equipe:</span>
-              <span>{{ log.team }}</span>
+              <span>{{ log.team || '—' }}</span>
             </div>
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
               <span class="text-slate-400">Gestor:</span>
-              <span>{{ log.manager }}</span>
+              <span>{{ log.manager || '—' }}</span>
             </div>
-            <div class="flex items-center justify-between pb-2">
+            <div class="flex items-center justify-between gap-2 pb-2">
               <span class="text-slate-400">Status:</span>
-              <span :class="log.statusColor">{{ log.status }}</span>
+              <span :class="statusColor(log.status)">{{ log.status || '—' }}</span>
             </div>
-            <UButton
-              color="neutral"
-              variant="outline"
-              size="xs"
-              block
-              icon="i-heroicons-arrow-down-tray"
-              label="Exportar"
-              @click="exportLogs"
-            />
           </div>
+        </div>
+
+        <div v-if="loading" class="col-span-full py-10 text-center text-slate-400">
+          Carregando registros...
+        </div>
+
+        <div v-else-if="paginatedLogs.length === 0" class="col-span-full py-10 text-center text-slate-400">
+          Nenhum registro de auditoria encontrado.
+        </div>
+      </div>
+
+      <!-- Paginação -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-4 dark:border-slate-800">
+        <span class="text-sm text-slate-500 dark:text-slate-400">
+          {{ logs.length }} registro(s) encontrado(s)
+        </span>
+
+        <div class="flex items-center gap-2">
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Anterior"
+            :disabled="currentPage <= 1 || loading"
+            @click="previousPage"
+          />
+          <span class="text-sm text-slate-500 dark:text-slate-400">
+            Página {{ currentPage }} de {{ totalPages }}
+          </span>
+          <UButton
+            color="neutral"
+            variant="outline"
+            size="sm"
+            label="Próxima"
+            :disabled="currentPage >= totalPages || loading"
+            @click="nextPage"
+          />
         </div>
       </div>
     </UiSectionCard>

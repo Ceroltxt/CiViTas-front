@@ -2,26 +2,14 @@
  * Camada de serviços — ponto único de acesso a dados do app.
  *
  * Cada função abaixo busca uma entidade do backend (validando a resposta) e,
- * enquanto não há backend, devolve o mock equivalente. São assíncronas porque
- * representam o formato real de uma chamada de API.
- *
- * ── Como ligar no backend ──────────────────────────────────────────────────
- * 1. Defina `NUXT_PUBLIC_API_BASE` (ex.: https://api.civitas.com) no ambiente.
- * 2. Implemente as rotas listadas em `~/services/endpoints`.
- * 3. Nada mais muda: estas funções passam a chamar a API e validam a resposta.
- *
- * Uso recomendado numa página/componente (com cache e SSR do Nuxt):
- *
- *   const { data: tarefas, pending, error } = await useAsyncData(
- *     'tasks',
- *     () => fetchTasks(),
- *   )
+ * enquanto não há backend, devolve o mock equivalente.
  */
 import { ENDPOINTS } from './endpoints'
 import { useApi } from './http'
 import {
   agendaItemSchema,
   auditLogsSchema,
+  auditLogFilterOptionsSchema,
   calendarEventsSchema,
   currentProjectSchema,
   dashboardMetricSchema,
@@ -38,7 +26,6 @@ import { v } from '~/utils/validation'
 import {
   mockAdminDashboard,
   mockAgenda,
-  mockAuditLogs,
   mockBoardTasks,
   mockCalendarEvents,
   mockCurrentProject,
@@ -52,8 +39,17 @@ import {
   mockTeams,
   mockTimeline,
 } from '~/mocks'
-import type { InicioOverview } from '~/types'
+import type { InicioOverview, AuditLogFilterOptions } from '~/types'
 import { getNavigationForRole, resolveAppRole } from '~/utils/navigation'
+
+export interface AuditLogQuery {
+  start_date?: string
+  end_date?: string
+  project_id?: string
+  team_id?: string
+  manager_id?: string
+  task_id?: string
+}
 
 export function fetchCurrentUser() {
   return useApi().get(ENDPOINTS.currentUser, userSummarySchema, () => mockCurrentUser)
@@ -90,10 +86,39 @@ export function fetchCalendarEvents() {
   return useApi().get(ENDPOINTS.calendarEvents, calendarEventsSchema, () => mockCalendarEvents)
 }
 
-export function fetchAuditLogs(count = 10) {
-  return useApi().get(ENDPOINTS.auditLogs, auditLogsSchema, () => mockAuditLogs(count), {
-    query: { limit: count },
+/**
+ * Busca registros reais de auditoria com os filtros selecionados.
+ */
+export function fetchAuditLogs(
+  filters: AuditLogQuery = {},
+  count = 100,
+) {
+  const query = Object.fromEntries(
+    Object.entries({
+      ...filters,
+      limit: count,
+    }).filter(([, value]) => value !== undefined && value !== ''),
+  )
+
+  return useApi().get(ENDPOINTS.auditLogs, auditLogsSchema, () => [], {
+    query,
   })
+}
+
+/**
+ * Busca as opções disponíveis para os filtros de auditoria.
+ */
+export function fetchAuditLogFilters() {
+  return useApi().get(
+    ENDPOINTS.auditLogsFilters,
+    auditLogFilterOptionsSchema,
+    (): AuditLogFilterOptions => ({
+      projects: [],
+      teams: [],
+      managers: [],
+      tasks: [],
+    }),
+  )
 }
 
 export function fetchRanking() {
@@ -105,11 +130,11 @@ export function fetchRanking() {
 }
 
 /**
- * Agregado da tela inicial. No backend, idealmente um único endpoint
- * (`/dashboard/overview`) devolve tudo; aqui montamos a partir das partes.
+ * Agregado da tela inicial.
  */
 export async function fetchInicioOverview(): Promise<InicioOverview> {
   const { get } = useApi()
+
   const [metrics, agenda, ranking, projects, teams] = await Promise.all([
     get(ENDPOINTS.dashboardMetrics, v.array(dashboardMetricSchema), () => mockDashboardMetrics),
     get(ENDPOINTS.agenda, v.array(agendaItemSchema), () => mockAgenda),
@@ -117,11 +142,10 @@ export async function fetchInicioOverview(): Promise<InicioOverview> {
     get(ENDPOINTS.projects, v.array(projectProgressSchema), () => mockProjects),
     get(ENDPOINTS.teams, v.array(teamSummarySchema), () => mockTeams),
   ])
+
   return { metrics, agenda, ranking, projects, teams }
 }
 
 export async function fetchAdminDashboard() {
-  // Backend: GET /admin/dashboard — retorna AdminDashboardOverview
   return mockAdminDashboard
 }
-

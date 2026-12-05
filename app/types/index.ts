@@ -245,7 +245,27 @@ export interface AuditLog {
   user: string
   action: string
   details: string
-  language: string
+  task_id?: string
+  task: string
+  project_id?: string
+  project: string
+  team_id?: string
+  team: string
+  manager_id?: string
+  manager: string
+  status: string
+}
+
+export interface AuditLogFilterOption {
+  id: string
+  name: string
+}
+
+export interface AuditLogFilterOptions {
+  projects: AuditLogFilterOption[]
+  teams: AuditLogFilterOption[]
+  managers: AuditLogFilterOption[]
+  tasks: AuditLogFilterOption[]
 }
 
 /**

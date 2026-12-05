@@ -13,6 +13,7 @@ import { v, type Schema } from '~/utils/validation'
 import type {
   AgendaItem,
   AuditLog,
+  AuditLogFilterOptions,
   CalendarEvent,
   CurrentProject,
   DashboardMetric,
@@ -237,8 +238,28 @@ export const auditLogSchema = v.object({
   user: v.string(),
   action: v.string(),
   details: v.string(),
-  language: v.string(),
+  task_id: v.optional(v.string()),
+  task: v.string(),
+  project_id: v.optional(v.string()),
+  project: v.string(),
+  team_id: v.optional(v.string()),
+  team: v.string(),
+  manager_id: v.optional(v.string()),
+  manager: v.string(),
+  status: v.string(),
 }) satisfies Schema<AuditLog>
+
+export const auditLogFilterOptionSchema = v.object({
+  id: v.string(),
+  name: v.string(),
+})
+
+export const auditLogFilterOptionsSchema = v.object({
+  projects: v.array(auditLogFilterOptionSchema),
+  teams: v.array(auditLogFilterOptionSchema),
+  managers: v.array(auditLogFilterOptionSchema),
+  tasks: v.array(auditLogFilterOptionSchema),
+}) satisfies Schema<AuditLogFilterOptions>
 
 export const calendarEventSchema = v.object({
   id: v.string(),

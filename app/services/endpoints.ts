@@ -44,6 +44,7 @@ export const ENDPOINTS = {
   // Administração
   auditLogs: '/audit-logs',
   auditLogsExport: '/audit-logs/export',
+  auditLogsFilters: '/audit-logs/filters',
   adminDashboard: '/admin/dashboard',
 } as const
 
