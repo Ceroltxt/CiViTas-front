@@ -27,8 +27,8 @@ const allTasks = useTasksRef();
 const isLoadingProjects = useProjectsLoading();
 const isLoadingTasks = useTasksLoading();
 
-const teamsData = useState<any[]>("gestor_teams_cache", () => []);
-const isTeamsLoaded = useState<boolean>("gestor_teams_loaded", () => false);
+const teamsData = ref<any[]>([]);
+const isTeamsLoaded = ref<boolean>(false);
 const isLoadingTeams = ref(!isTeamsLoaded.value);
 
 async function fetchTeams() {
@@ -163,18 +163,20 @@ function exportDashboardCSV() {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <UButton
-          color="white"
+          color="neutral"
+          variant="ghost"
           icon="i-heroicons-arrow-down-tray"
           label="Exportar"
-          class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
+          class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
           @click="exportDashboardCSV"
         />
         <UPopover :popper="{ placement: 'bottom-end' }">
           <UButton
-            color="white"
+            color="neutral"
+          variant="ghost"
             icon="i-heroicons-calendar-days"
             :label="dateLabel"
-            class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 min-w-32 justify-between"
+            class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer min-w-32 justify-between"
             trailing-icon="i-heroicons-chevron-down-20-solid"
           />
           <template #content>
@@ -285,10 +287,10 @@ function exportDashboardCSV() {
         </UPopover>
         <div class="h-6 w-px bg-slate-200 dark:bg-slate-800" />
         <UButton
-          color="white"
-          variant="solid"
+          color="neutral"
+          variant="ghost"
           icon="i-heroicons-arrow-path"
-          class="text-slate-600 ml-2"
+          class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer ml-2"
           :loading="isLoading"
           @click="loadDashboardData"
         >
@@ -299,7 +301,7 @@ function exportDashboardCSV() {
 
     <!-- Metrics Row -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-      <UCard :ui="{ body: { padding: 'p-3 sm:p-4' } }">
+      <UCard :ui="{ body: 'p-3 sm:p-4' }">
         <div class="flex items-center gap-3">
           <div
             class="flex size-11 shrink-0 items-center justify-center bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white rounded-full"
@@ -326,7 +328,7 @@ function exportDashboardCSV() {
         </div>
       </UCard>
 
-      <UCard :ui="{ body: { padding: 'p-3 sm:p-4' } }">
+      <UCard :ui="{ body: 'p-3 sm:p-4' }">
         <div class="flex items-center gap-3">
           <div
             class="flex size-11 shrink-0 items-center justify-center bg-gradient-to-br from-blue-500 to-sky-600 text-white rounded-full"
@@ -353,7 +355,7 @@ function exportDashboardCSV() {
         </div>
       </UCard>
 
-      <UCard :ui="{ body: { padding: 'p-3 sm:p-4' } }">
+      <UCard :ui="{ body: 'p-3 sm:p-4' }">
         <div class="flex items-center gap-3">
           <div
             class="flex size-11 shrink-0 items-center justify-center bg-gradient-to-br from-pink-500 to-rose-500 text-white rounded-full"
@@ -383,7 +385,7 @@ function exportDashboardCSV() {
         </div>
       </UCard>
 
-      <UCard :ui="{ body: { padding: 'p-3 sm:p-4' } }">
+      <UCard :ui="{ body: 'p-3 sm:p-4' }">
         <div class="flex items-center gap-3">
           <div
             class="flex size-11 shrink-0 items-center justify-center bg-gradient-to-br from-emerald-500 to-green-600 text-white rounded-full"
@@ -472,7 +474,7 @@ function exportDashboardCSV() {
                 </td>
                 <td class="py-3 pl-2 text-right">
                   <UBadge
-                    color="emerald"
+                    color="success"
                     variant="subtle"
                     class="font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10"
                     >Ativa</UBadge
@@ -692,7 +694,7 @@ function exportDashboardCSV() {
             </div>
             <UButton
               to="/gestor/projetos"
-              color="white"
+              color="neutral"
               variant="outline"
               size="sm"
               class="text-red-600 border-red-200 hover:bg-red-50 px-4"
@@ -725,7 +727,7 @@ function exportDashboardCSV() {
             </div>
             <UButton
               to="/gestor/projetos"
-              color="white"
+              color="neutral"
               variant="outline"
               size="sm"
               class="text-orange-600 border-orange-200 hover:bg-orange-50 px-4"

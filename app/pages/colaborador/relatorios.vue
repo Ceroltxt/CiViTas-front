@@ -163,7 +163,7 @@ function exportLogs() {
           placeholder="Buscar no relatório..."
           size="lg"
           class="w-full"
-          :ui="{ rounded: 'rounded-lg', icon: { trailing: { pointer: '' } } }"
+          :ui="{ base: 'rounded-lg' }"
         />
       </div>
 

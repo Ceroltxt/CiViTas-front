@@ -4,6 +4,13 @@ import { fetchRanking } from '~/services'
 import { useCurrentUser } from '~/composables/useCurrentUser'
 import type { RankingEntry } from '~/types'
 
+const auth = useAuth()
+const workspace = useWorkspace()
+
+const rankingKey = computed(() =>
+  `ranking:${auth.user.value?.matricula}:${workspace.activeWorkspaceId.value}:${auth.sessionVersion.value}`,
+)
+
 // Busca o ranking mensal no backend.
 const {
   data: rankingData,
@@ -11,7 +18,7 @@ const {
   error,
   refresh,
 } = await useAsyncData(
-  'colaborador-ranking',
+  rankingKey,
   () => fetchRanking(),
 )
 

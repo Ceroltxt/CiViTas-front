@@ -36,7 +36,9 @@ function getContext(headers: Record<string, string>): string | null {
 
   const workspaceId = headers['X-Workspace-Id']
 
-  return `${authorization}:${workspaceId ?? 'default'}`
+  if (!workspaceId) return null
+
+  return `${authorization}:${workspaceId}`
 }
 
 function getBaseURL() {
@@ -81,6 +83,7 @@ function mapProject(
     teams: p.teams || [],
     gestor: mapProjectGestor(p.gestor),
     description: p.description || p.descricao || '',
+    meta: p.meta ?? null,
     prioridade: p.prioridade || p.priority || 'media',
 
     data_previsao_fim: p.data_previsao_fim
@@ -227,9 +230,10 @@ export async function fetchAllProjectsFromSupabase(): Promise<ProjectProgress[]>
 export async function createProjectInSupabase(payload: {
   nome: string
   descricao?: string
+  meta?: string | null
   prioridade?: string
   data_inicio?: string
-  data_previsao_fim?: string
+  data_previsao_fim?: string | null
   gestores?: number[]
 }): Promise<boolean> {
   if (import.meta.server) return false
@@ -238,6 +242,7 @@ export async function createProjectInSupabase(payload: {
   const headers = getHeaders()
 
   if (!getContext(headers)) return false
+  const nuxtApp = useNuxtApp()
 
   try {
     await $fetch('/projects', {
@@ -250,7 +255,7 @@ export async function createProjectInSupabase(payload: {
 
     if (generation !== projectsGeneration) return false
 
-    await fetchUserProjectsFromSupabase(true)
+    await nuxtApp.runWithContext(() => fetchUserProjectsFromSupabase(true))
 
     return generation === projectsGeneration
   } catch (e) {
@@ -270,7 +275,10 @@ export async function updateProjectInSupabase(
   payload: {
     nome?: string
     descricao?: string
+    meta?: string | null
     prioridade?: string
+    data_previsao_fim?: string | null
+    gestores?: number[]
   },
 ): Promise<boolean> {
   if (import.meta.server) return false
@@ -279,6 +287,7 @@ export async function updateProjectInSupabase(
   const headers = getHeaders()
 
   if (!getContext(headers)) return false
+  const nuxtApp = useNuxtApp()
 
   try {
     await $fetch(`/projects/${id}`, {
@@ -291,7 +300,7 @@ export async function updateProjectInSupabase(
 
     if (generation !== projectsGeneration) return false
 
-    await fetchUserProjectsFromSupabase(true)
+    await nuxtApp.runWithContext(() => fetchUserProjectsFromSupabase(true))
 
     return generation === projectsGeneration
   } catch (e) {
@@ -308,17 +317,21 @@ export async function updateProjectInSupabase(
  */
 export async function deleteProjectFromSupabase(
   id: string,
+  confirmation: string,
 ): Promise<boolean> {
   if (import.meta.server) return false
+  if (confirmation !== 'EXCLUIR') return false
 
   const generation = projectsGeneration
   const headers = getHeaders()
 
   if (!getContext(headers)) return false
+  const nuxtApp = useNuxtApp()
 
   try {
     await $fetch(`/projects/${id}`, {
       method: 'DELETE',
+      body: { confirmation },
       baseURL: getBaseURL(),
       headers,
       retry: 0,
@@ -326,7 +339,7 @@ export async function deleteProjectFromSupabase(
 
     if (generation !== projectsGeneration) return false
 
-    await fetchUserProjectsFromSupabase(true)
+    await nuxtApp.runWithContext(() => fetchUserProjectsFromSupabase(true))
 
     return generation === projectsGeneration
   } catch (e) {

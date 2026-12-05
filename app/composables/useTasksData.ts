@@ -1,26 +1,12 @@
 import type { PriorityKey, Task } from '~/types'
 import { mockProjects } from '~/mocks'
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import { ENDPOINTS } from '~/services/endpoints'
 import { getWorkspaceHeaders } from '~/composables/useWorkspace'
 
-const STORAGE_KEY = 'civitas-personal-tasks-v2'
-const WORK_TASKS_STORAGE_KEY = 'civitas-work-tasks-v2'
 const PERSONAL_STATUSES = ['a-fazer', 'em-andamento', 'concluido'] as const
 export type PersonalTaskStatus = typeof PERSONAL_STATUSES[number]
 const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
-
-function readStoredPersonalTasks(key: string): Task[] | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const raw = localStorage.getItem(key)
-    if (!raw) return null
-    const tasks = JSON.parse(raw)
-    return Array.isArray(tasks) ? tasks as Task[] : null
-  } catch {
-    return null
-  }
-}
 
 export function isTaskOverdue(task: Task, referenceDate = new Date()): boolean {
   if (task.status === 'concluido' || !task.dueDate) return false
@@ -49,25 +35,14 @@ function normalizePersonalTask(task: Task): Task {
   }
 }
 
-function savePersonalTasks(): void {
-  if (typeof window === 'undefined') return
-  const personal = tasksRef.value
-    .filter((t) => t.personal)
-    .map(normalizePersonalTask)
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(personal))
-}
+export async function deletePersonalTask(taskId: string): Promise<boolean> {
+  const task = tasksRef.value.find(
+    t => String(t.id) === String(taskId) && t.personal,
+  )
 
-function saveWorkTasks(tasks: Task[]): void {
-  if (typeof window === 'undefined') return
-  localStorage.setItem(WORK_TASKS_STORAGE_KEY, JSON.stringify(tasks.filter(task => !task.personal)))
-}
+  if (!task) return false
 
-export function deletePersonalTask(taskId: string): void {
-  const idx = tasksRef.value.findIndex(t => t.id === taskId)
-  if (idx > -1) {
-    tasksRef.value.splice(idx, 1)
-  }
-  deleteTaskFromSupabase(taskId)
+  return deleteTaskFromSupabase(taskId)
 }
 
 export async function updateTaskInSupabase(taskId: string, payload: { nome?: string; descricao?: string; prioridade?: string; data_prazo?: string; subtarefas?: any[]; matricula_colaborador?: number[] }): Promise<boolean> {
@@ -86,6 +61,7 @@ export async function updateTaskInSupabase(taskId: string, payload: { nome?: str
 
     const res = await $fetch<any>(`${ENDPOINTS.tasks}/${taskId}`, {
       method: 'PUT',
+      retry: 0,
       baseURL,
       headers,
       body: payload,
@@ -106,7 +82,7 @@ export async function updateTaskInSupabase(taskId: string, payload: { nome?: str
   }
 }
 
-export async function updateTaskStatusInSupabase(taskId: string, status: string): Promise<Task | null> {
+export async function updateTaskStatusInSupabase(taskId: string, status: string, context?: 'project-kanban'): Promise<Task | null> {
   try {
     const token = getAuthToken()
     if (!token) return null
@@ -122,9 +98,10 @@ export async function updateTaskStatusInSupabase(taskId: string, status: string)
 
     const res = await $fetch<any>(`${ENDPOINTS.tasks}/${taskId}/status`, {
       method: 'PATCH',
+      retry: 0,
       baseURL,
       headers,
-      body: { status },
+      body: { status, ...(context ? { context } : {}) },
     })
     if (generation !== tasksGeneration) return null
 
@@ -160,6 +137,7 @@ export async function toggleSubtaskInSupabase(taskId: string, subtaskId: string)
 
     const res = await $fetch<any>(`${ENDPOINTS.tasks}/${taskId}/subtasks/${subtaskId}/toggle`, {
       method: 'PATCH',
+      retry: 0,
       baseURL,
       headers,
     })
@@ -196,6 +174,7 @@ export async function deleteTaskFromSupabase(taskId: string): Promise<boolean> {
 
     await $fetch(`${ENDPOINTS.tasks}/${taskId}`, {
       method: 'DELETE',
+      retry: 0,
       baseURL,
       headers,
     })
@@ -217,44 +196,66 @@ export function updatePersonalTask(updatedTask: Task): void {
 
   if (idx > -1 && tasksRef.value[idx]?.personal) {
     tasksRef.value[idx] = normalizePersonalTask(updatedTask)
-    savePersonalTasks()
+
   }
 }
 
-export function deletePersonalTasks(taskIds: string[]): void {
-  const initialLength = tasksRef.value.length
-  tasksRef.value = tasksRef.value.filter(t => !(taskIds.includes(t.id) && t.personal))
-  if (tasksRef.value.length !== initialLength) savePersonalTasks()
+export async function deletePersonalTasks(taskIds: string[]): Promise<boolean> {
+  const ids = [...new Set(taskIds)]
+
+  const results = await Promise.all(
+    ids.map(id => deletePersonalTask(id)),
+  )
+
+  return results.every(Boolean)
 }
 
-export function updatePersonalTasksStatus(taskIds: string[], status: PersonalTaskStatus): void {
-  let changed = false
-  tasksRef.value.forEach(t => {
-    if (taskIds.includes(t.id) && t.personal) {
-      t.status = isPersonalTaskOverdue(t) ? 'atrasado' : status
-      changed = true
-    }
-  })
-  if (changed) savePersonalTasks()
+export async function updatePersonalTasksStatus(
+  taskIds: string[],
+  status: PersonalTaskStatus,
+): Promise<boolean> {
+  const ids = [...new Set(taskIds)]
+
+  const results = await Promise.all(
+    ids.map(id => {
+      const task = tasksRef.value.find(
+        t => String(t.id) === String(id) && t.personal,
+      )
+
+      if (!task) return Promise.resolve(null)
+
+      return updateTaskStatusInSupabase(id, status)
+    }),
+  )
+
+  return results.every(Boolean)
 }
 
-export function updatePersonalTasksPriority(taskIds: string[], priority: PriorityKey): void {
-  let changed = false
-  tasksRef.value.forEach(t => {
-    if (taskIds.includes(t.id) && t.personal) {
-      t.priority = priority
-      changed = true
-    }
-  })
-  if (changed) savePersonalTasks()
+export async function updatePersonalTasksPriority(
+  taskIds: string[],
+  priority: PriorityKey,
+): Promise<boolean> {
+  const ids = [...new Set(taskIds)]
+
+  const results = await Promise.all(
+    ids.map(id => {
+      const task = tasksRef.value.find(
+        t => String(t.id) === String(id) && t.personal,
+      )
+
+      if (!task) return Promise.resolve(false)
+
+      return updateTaskInSupabase(id, {
+        prioridade: priority,
+      })
+    }),
+  )
+
+  return results.every(Boolean)
 }
 
 const tasksRef = ref<Task[]>([])
 const isLoadingTasksRef = ref(false)
-
-if (typeof window !== 'undefined') {
-  watch(tasksRef, (tasks) => saveWorkTasks(tasks), { deep: true })
-}
 
 /** Retorna ref reativa de loading de tarefas — use em páginas para exibir skeletons. */
 export function useTasksLoading() {
@@ -428,7 +429,6 @@ export function toggleSubtask(taskId: string, subtaskId: string): void {
     timestamp: new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' às'),
   })
 
-  savePersonalTasks()
 }
 
 export function groupTasksByPriority(tasks: Task[]) {

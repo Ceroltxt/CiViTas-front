@@ -7,6 +7,7 @@ const emit = defineEmits<{ created: [] }>()
 
 const props = defineProps<{
   projectId?: string
+  fixedGestorId?: string
 }>()
 
 const state = reactive({
@@ -43,6 +44,7 @@ async function loadUsers() {
 
 watch(open, (isOpen) => {
   if (isOpen) {
+    state.matricula_gestor = props.fixedGestorId || ''
     loadUsers()
   }
 }, { immediate: true })
@@ -152,7 +154,7 @@ async function handleSubmit() {
             <select
               v-model="state.matricula_gestor"
               class="w-full h-[38px] rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-              :disabled="isLoading"
+              :disabled="isLoading || !!props.fixedGestorId"
             >
               <option value="">Selecione um gestor</option>
               <option v-for="g in gestoresOptions" :key="g.id" :value="g.id">

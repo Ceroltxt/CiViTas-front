@@ -2,13 +2,13 @@
 const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ confirm: [] }>()
 
-defineProps<{
+const props = defineProps<{
   teamName: string
   isDeleting: boolean
 }>()
 
 function closeModal() {
-  if (isDeleting) return
+  if (props.isDeleting) return
   open.value = false
 }
 

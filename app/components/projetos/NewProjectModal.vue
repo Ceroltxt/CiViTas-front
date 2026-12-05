@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, watch } from 'vue'
 import { createProjectInSupabase } from '~/composables/useUserProjects'
 import { fetchGestoresFromSupabase } from '~/composables/useTeamsData'
 
@@ -7,9 +7,11 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ created: [] }>()
 
 const auth = useAuth()
+const workspace = useWorkspace()
 
 const name = ref('')
 const description = ref('')
+const meta = ref('')
 const priority = ref<'alta' | 'media' | 'baixa'>('media')
 const startDate = ref('')
 const endDate = ref('')
@@ -18,33 +20,62 @@ const gestoresOptions = ref<{ id: string; name: string; role: string }[]>([])
 const isSubmitting = ref(false)
 const errorMessage = ref<string | null>(null)
 
-async function loadGestores() {
-  const list = await fetchGestoresFromSupabase()
-  // Excluir o próprio admin do dropdown (admin já tem todas as permissões)
-  const adminId = String(auth.user.value?.matricula || '')
-  gestoresOptions.value = list
-    .filter(item => String(item.id) !== adminId)
-    .map(item => ({
-      id: String(item.id),
-      name: item.name,
-      role: item.role || 'Gestor',
-    }))
-}
+let gestoresRequestVersion = 0
+const isLoadingGestores = ref(false)
 
-onMounted(() => {
-  loadGestores()
-})
+watch(
+  [open, workspace.activeWorkspaceId, auth.sessionVersion],
+  async ([isOpen]) => {
+    const version = ++gestoresRequestVersion
+
+    gestoresOptions.value = []
+    selectedGestor.value = ''
+    isLoadingGestores.value = false
+
+    name.value = ''
+    description.value = ''
+    meta.value = ''
+    startDate.value = ''
+    endDate.value = ''
+    priority.value = 'media'
+    errorMessage.value = null
+
+    if (!isOpen) return
+
+    isLoadingGestores.value = true
+
+    try {
+      const list = await fetchGestoresFromSupabase()
+
+      if (version !== gestoresRequestVersion) return
+
+
+      gestoresOptions.value = list
+        .map(item => ({
+          id: String(item.id),
+          name: item.name,
+          role: item.role || 'Gestor',
+        }))
+    } finally {
+      if (version === gestoresRequestVersion) {
+        isLoadingGestores.value = false
+      }
+    }
+  },
+  { immediate: true },
+)
 
 function closeModal() {
   open.value = false
   name.value = ''
   description.value = ''
+  meta.value = ''
   selectedGestor.value = ''
   errorMessage.value = null
 }
 
 async function handleCreateProject() {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || isLoadingGestores.value) return
   if (!name.value.trim()) {
     errorMessage.value = 'O nome do projeto é obrigatório.'
     return
@@ -58,9 +89,10 @@ async function handleCreateProject() {
   const success = await createProjectInSupabase({
     nome: name.value.trim(),
     descricao: description.value.trim() || undefined,
+    meta: meta.value.trim() || null,
     prioridade: priority.value,
     data_inicio: startDate.value || undefined,
-    data_previsao_fim: endDate.value || undefined,
+    data_previsao_fim: endDate.value || null,
     gestores,
   })
 
@@ -114,6 +146,26 @@ async function handleCreateProject() {
           <UTextarea v-model="description" :rows="3" placeholder="Descrição detalhada das metas do projeto..." class="w-full" :disabled="isSubmitting" />
         </div>
 
+        <!-- Meta do projeto -->
+        <div>
+          <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
+            Meta do projeto (opcional)
+          </label>
+
+          <UTextarea
+            v-model="meta"
+            :rows="3"
+            :maxlength="500"
+            placeholder="Qual resultado este projeto pretende alcançar?"
+            class="w-full"
+            :disabled="isSubmitting"
+          />
+
+          <p class="mt-1 text-right text-xs text-slate-400">
+            {{ meta.length }}/500 caracteres
+          </p>
+        </div>
+
         <!-- Gestor Responsável (dropdown) -->
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">
@@ -131,7 +183,7 @@ async function handleCreateProject() {
             </option>
           </select>
           <p class="mt-1 text-xs text-slate-400">
-            O administrador não precisa ser listado como gestor — ele já tem acesso total.
+            Você pode atribuir um responsável agora ou posteriormente, na edição do projeto.
           </p>
         </div>
 
@@ -156,7 +208,7 @@ async function handleCreateProject() {
           </div>
 
           <div>
-            <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Previsão Término</label>
+            <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Previsão Término (opcional)</label>
             <UInput v-model="endDate" type="date" class="w-full" :disabled="isSubmitting" />
           </div>
         </div>
@@ -172,7 +224,7 @@ async function handleCreateProject() {
           label="Criar Projeto"
           class="bg-violet-600 hover:bg-violet-700 text-white"
           :class="isSubmitting && 'opacity-50 pointer-events-none cursor-not-allowed'"
-          :loading="isSubmitting"
+          :loading="isSubmitting" :disabled="isSubmitting || isLoadingGestores"
           @click="handleCreateProject"
         />
       </div>

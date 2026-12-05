@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { StatusKey, Task, ProjectTeam } from '~/types'
-import { isPersonalTaskOverdue, updatePersonalTask } from '~/composables/useTasksData'
+import type { DropdownMenuItem } from '@nuxt/ui'
+import { isPersonalTaskOverdue, updateTaskStatusInSupabase } from '~/composables/useTasksData'
 
 const props = defineProps<{ task: Task, isPersonal?: boolean, isSelecting?: boolean, selected?: boolean, readonly?: boolean, teamMode?: boolean, teams?: ProjectTeam[] }>()
 
@@ -36,30 +37,53 @@ const personalStatusStyle = computed(() => {
   return { color: '#059669', backgroundColor: '#ecfdf5', borderColor: '#a7f3d0' }
 })
 
-function setPersonalStatus(status: StatusKey) {
-  if (!props.isPersonal) return
-  if (isOverdue.value) {
-    updatePersonalTask({ ...props.task, status: 'atrasado' })
-    return
+const isUpdatingStatus = ref(false)
+
+async function setPersonalStatus(status: StatusKey) {
+  if (!props.isPersonal || props.readonly) return
+  if (isUpdatingStatus.value || isOverdue.value) return
+
+  isUpdatingStatus.value = true
+
+  try {
+    const success = await updateTaskStatusInSupabase(
+      props.task.id,
+      status,
+    )
+
+    if (!success) {
+      alert('Não foi possível atualizar o status da tarefa.')
+    }
+  } catch {
+    alert('Não foi possível atualizar o status da tarefa.')
+  } finally {
+    isUpdatingStatus.value = false
   }
-  updatePersonalTask({ ...props.task, status })
 }
 
 function cyclePersonalStatus() {
   if (!props.isPersonal || isOverdue.value) return
   const currentIndex = personalStatusCycle.indexOf(props.task.status)
   const nextStatus = personalStatusCycle[(currentIndex + 1) % personalStatusCycle.length]
-  setPersonalStatus(nextStatus)
+  if (nextStatus) setPersonalStatus(nextStatus)
 }
 
 function handleRowClick(e: Event) {
   if (props.readonly) return
   const target = e.target as HTMLElement
   if (target.closest('button') || target.closest('input')) return
-  navigateTo(`/colaborador/tarefa/${props.task.id}`)
+  const role = useWorkspace().activeRole.value
+
+  if (!role || !['admin', 'gestor', 'colaborador'].includes(role)) return
+
+  navigateTo(`/${role}/tarefa/${props.task.id}`)
 }
 
-const emit = defineEmits(['edit', 'delete', 'toggle-select'])
+const emit = defineEmits<{
+  edit: [task: Task]
+  delete: [id: string]
+  'toggle-select': []
+}>()
 
 // In team mode, assign a team to the task based on task id hash
 const assignedTeam = computed(() => {
@@ -68,7 +92,7 @@ const assignedTeam = computed(() => {
   return props.teams[hash % props.teams.length]
 })
 
-const actions = [
+const actions: DropdownMenuItem[][] = [
   [{
     label: 'Editar',
     icon: 'i-heroicons-pencil-square',

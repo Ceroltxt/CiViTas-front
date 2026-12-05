@@ -16,12 +16,9 @@ type ProjectStatus =
   | "pausado"
   | "cancelado";
 
-const projects = useState<any[]>("admin_projects_page_cache", () => []);
-const isDataLoaded = useState<boolean>(
-  "admin_projects_page_loaded",
-  () => false,
-);
-const isLoading = ref(!isDataLoaded.value);
+const projects = ref<any[]>([]);
+const isDataLoaded = ref(false);
+const isLoading = ref(true);
 
 async function loadProjects() {
   isLoading.value = true;
@@ -41,30 +38,50 @@ const selectedStatus = ref<"todos" | ProjectStatus>("todos");
 
 // ─── Role check ──────────────────────────────────────────────────────────────
 const auth = useAuth();
-const isAdmin = computed(() => {
-  const r = (
-    auth.user.value?.app_role ||
-    auth.user.value?.role ||
-    ""
-  ).toLowerCase();
-  return r === "admin" || r === "administrador";
-});
+const isAdmin = computed(() => orderWorkspace.activeRole.value === 'admin');
 
 // ─── Reordenação Simples (Teclado) ──────────────────────────────────────────
-const STORAGE_KEY = "civitas_project_order_admin";
+const orderAuth = useAuth()
+const orderWorkspace = useWorkspace()
+
+const STORAGE_KEY = computed(() => {
+  const userId = orderAuth.user.value?.matricula
+  const workspaceId = orderWorkspace.activeWorkspaceId.value
+
+  if (!userId || !workspaceId) return null
+
+  return `civitas_project_order_v3:${userId}:${workspaceId}:admin`
+})
 const projectOrder = ref<string[]>([]);
 const movingProjectId = ref<string | null>(null);
 const initialOrderBackup = ref<string[]>([]);
 
 function loadOrder() {
+  projectOrder.value = []
+
+  if (!STORAGE_KEY.value) return
+
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored) projectOrder.value = JSON.parse(stored);
+    const stored = localStorage.getItem(STORAGE_KEY.value)
+    const parsed = stored ? JSON.parse(stored) : []
+
+    if (Array.isArray(parsed)) {
+      projectOrder.value = parsed.filter(
+        (id): id is string => typeof id === 'string',
+      )
+    }
   } catch {}
 }
 
 function saveOrder() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(projectOrder.value));
+  if (!STORAGE_KEY.value) return
+
+  try {
+    localStorage.setItem(
+      STORAGE_KEY.value,
+      JSON.stringify(projectOrder.value),
+    )
+  } catch {}
 }
 
 onMounted(loadOrder);
@@ -151,7 +168,23 @@ const statusFilters: Array<{ value: "todos" | ProjectStatus; label: string }> =
     { value: "cancelado", label: "Cancelados" },
   ];
 
-const projectCards = computed(() =>
+type ProjectCard = {
+  id: string;
+  name: string;
+  color: string;
+  progress: number;
+  status: ProjectStatus;
+  description: string;
+  gestor?: { name: string } | null;
+  info: {
+    priority: string;
+    deadline: string | null;
+  };
+  taskCount: number;
+  doneCount: number;
+};
+
+const projectCards = computed<ProjectCard[]>(() =>
   projects.value.map((project) => {
     const projectTasks = tasks.value.filter(
       (task) => !task.personal && task.project === project.name,
@@ -165,7 +198,7 @@ const projectCards = computed(() =>
       description: project.description || "Projeto em acompanhamento.",
       info: {
         priority: project.prioridade || "Média",
-        deadline: project.data_previsao_fim || "Indefinido",
+        deadline: project.data_previsao_fim || null,
       },
       taskCount: projectTasks.length,
       doneCount: done,
@@ -219,6 +252,19 @@ const isDeleting = ref(false);
 
 const toast = useToast();
 
+function openProjectEditor(project: any) {
+  if (!isAdmin.value || movingProjectId.value) return;
+
+  const originalProject = projects.value.find(
+    item => String(item.id) === String(project.id)
+  );
+
+  if (!originalProject) return;
+
+  selectedProject.value = originalProject;
+  editModalOpen.value = true;
+}
+
 function getDropdownItems(project: any) {
   const items: any[] = [];
 
@@ -237,8 +283,7 @@ function getDropdownItems(project: any) {
       label: "Editar",
       icon: "i-heroicons-pencil-square",
       onSelect() {
-        selectedProject.value = project;
-        editModalOpen.value = true;
+        openProjectEditor(project);
       },
     });
     items.push({
@@ -255,11 +300,12 @@ function getDropdownItems(project: any) {
   return [items];
 }
 
-async function handleDelete() {
+async function handleDelete(confirmation: string) {
+  if (confirmation !== 'EXCLUIR') return;
   if (!selectedProject.value) return;
   isDeleting.value = true;
 
-  const success = await deleteProjectFromSupabase(selectedProject.value.id);
+  const success = await deleteProjectFromSupabase(selectedProject.value.id, confirmation);
   isDeleting.value = false;
 
   if (success) {
@@ -322,9 +368,13 @@ function shiftProject(direction: number) {
   if (newIdx < 0 || newIdx >= currentIds.length) return;
 
   // Troca de lugar
-  const temp = currentIds[newIdx];
-  currentIds[newIdx] = currentIds[idx];
-  currentIds[idx] = temp;
+  const current = currentIds[idx];
+  const target = currentIds[newIdx];
+
+  if (current === undefined || target === undefined) return;
+
+  currentIds[newIdx] = current;
+  currentIds[idx] = target;
 
   projectOrder.value = currentIds;
 }
@@ -366,10 +416,12 @@ function cancelMoving() {
           @click="confirmMoving"
         />
         <UButton
+          color="neutral"
+          variant="ghost"
           icon="i-heroicons-plus-circle"
           label="Criar novo projeto"
-          class="border border-transparent shadow-sm font-medium text-slate-700 bg-slate-50 dark:bg-slate-900 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
-          @click="newProjectOpen = true"
+          class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
+          @click="() => { newProjectOpen = true }"
         />
         <div
           class="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"
@@ -513,20 +565,57 @@ function cancelMoving() {
           </p>
 
           <div
-            class="mt-5 flex items-center gap-5 text-xs text-slate-500 dark:text-slate-400"
+            class="mt-5 flex flex-wrap items-start justify-between gap-3 text-xs text-slate-500 dark:text-slate-400"
           >
-            <span class="flex items-center gap-1.5"
-              ><UIcon name="i-heroicons-user" class="size-4" /> Macena
-              Souza</span
-            >
-            <span v-if="project.info.deadline" class="flex items-center gap-1.5"
-              ><UIcon name="i-heroicons-calendar-days" class="size-4" />
-              {{ project.info.deadline }}</span
-            >
-            <span v-else class="flex items-center gap-1.5 text-slate-300"
-              ><UIcon name="i-heroicons-calendar-days" class="size-4" /> Sem
-              prazo definido</span
-            >
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-[11px] font-medium text-slate-400">
+                Gestor responsável
+              </span>
+
+              <span class="flex items-center gap-1.5">
+                <UIcon name="i-heroicons-user" class="size-4 shrink-0" />
+                <span class="truncate font-medium">
+                  {{ project.gestor?.name || 'Sem gestor atribuído' }}
+                </span>
+              </span>
+
+              <button
+                v-if="isAdmin && !movingProjectId"
+                type="button"
+                class="flex w-fit items-center gap-1 rounded-md py-1 text-xs font-semibold text-violet-600 transition-colors hover:text-violet-800 dark:text-violet-400 dark:hover:text-violet-300"
+                @click.stop="openProjectEditor(project)"
+              >
+                <UIcon
+                  :name="project.gestor ? 'i-heroicons-pencil-square' : 'i-heroicons-user-plus'"
+                  class="size-3.5"
+                />
+                {{ project.gestor ? 'Trocar gestor' : 'Definir gestor' }}
+              </button>
+            </div>
+            <div class="flex min-w-0 flex-col gap-1">
+              <span class="text-[11px] font-medium text-slate-400">
+                Prazo do projeto
+              </span>
+
+              <span class="flex items-center gap-1.5">
+                <UIcon name="i-heroicons-calendar-days" class="size-4 shrink-0" />
+
+                <span class="font-medium">
+                  {{ project.info.deadline || 'Sem prazo definido' }}
+                </span>
+              </span>
+
+              <button
+                v-if="isAdmin && !movingProjectId"
+                type="button"
+                class="flex w-fit items-center gap-1 rounded-md py-1 text-xs font-semibold text-violet-600 transition-colors hover:text-violet-800 dark:text-violet-400 dark:hover:text-violet-300"
+                @click.stop="openProjectEditor(project)"
+              >
+                <UIcon name="i-heroicons-pencil-square" class="size-3.5" />
+
+                {{ project.info.deadline ? 'Alterar prazo' : 'Definir prazo' }}
+              </button>
+            </div>
           </div>
           <div
             class="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800"

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import type { Task } from '~/types'
+import { getWorkspaceHeaders } from '~/composables/useWorkspace'
+import { deleteTaskFromSupabase, useTasksRef } from '~/composables/useTasksData'
 
 definePageMeta({ sidebarWidget: 'none' })
 
@@ -10,6 +12,7 @@ const taskId = route.params.id as string
 
 const apiTask = ref<Task | null>(null)
 const isLoading = ref(true)
+const tasksState = useTasksRef()
 
 function goBack() {
   router.back()
@@ -21,7 +24,7 @@ async function loadTaskDetails() {
     const config = useRuntimeConfig()
     const authToken = useCookie<string | null>('auth_token')
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = { Accept: 'application/json', ...getWorkspaceHeaders() }
     if (authToken.value) {
       headers.Authorization = `Bearer ${authToken.value}`
     }
@@ -32,8 +35,7 @@ async function loadTaskDetails() {
     }
   } catch (e) {
     console.error('Erro ao buscar detalhes no Supabase:', e)
-    const local = getTaskById(taskId)
-    if (local) apiTask.value = local
+    apiTask.value = null
   } finally {
     isLoading.value = false
   }
@@ -56,7 +58,7 @@ async function onToggleSubtask(subtaskId: string) {
     const config = useRuntimeConfig()
     const token = getAuthToken()
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = { Accept: 'application/json', ...getWorkspaceHeaders() }
     if (token) {
       headers.Authorization = `Bearer ${token}`
     }
@@ -67,14 +69,14 @@ async function onToggleSubtask(subtaskId: string) {
       headers,
     })
     await loadTaskDetails()
-    const { useTasksRef } = await import('~/composables/useTasksData')
-    const globalTasks = useTasksRef()
+    const globalTasks = tasksState
     const idx = globalTasks.value.findIndex(t => String(t.id) === String(taskId))
     if (idx > -1 && task.value) {
       globalTasks.value[idx] = { ...globalTasks.value[idx], ...task.value }
     }
   } catch (e) {
-    toggleSubtask(taskId, subtaskId)
+    console.error('Erro ao atualizar subtarefa:', e)
+    alert('Não foi possível confirmar a atualização da subtarefa.')
   }
 }
 
@@ -85,7 +87,7 @@ async function addComment() {
     const config = useRuntimeConfig()
     const token = getAuthToken()
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = { Accept: 'application/json', ...getWorkspaceHeaders() }
     if (token) {
       headers.Authorization = `Bearer ${token}`
     }
@@ -104,11 +106,12 @@ async function addComment() {
 }
 
 const auth = useAuth()
+const workspaceContext = useWorkspace()
 const editTaskOpen = ref(false)
 
 const canEditOrDelete = computed(() => {
   if (!task.value) return false
-  const role = (auth.user.value?.app_role || '').toLowerCase()
+  const role = workspaceContext.activeRole.value || ''
   if (role === 'admin' || role === 'gestor') return true
   if (task.value.personal) return true
   return false
@@ -127,7 +130,7 @@ async function updateStatus(newStatus: string) {
     const config = useRuntimeConfig()
     const token = getAuthToken()
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
-    const headers: Record<string, string> = { Accept: 'application/json' }
+    const headers: Record<string, string> = { Accept: 'application/json', ...getWorkspaceHeaders() }
     if (token) {
       headers.Authorization = `Bearer ${token}`
     }
@@ -139,8 +142,7 @@ async function updateStatus(newStatus: string) {
       body: { status: newStatus },
     })
     await loadTaskDetails()
-    const { useTasksRef } = await import('~/composables/useTasksData')
-    const globalTasks = useTasksRef()
+    const globalTasks = tasksState
     const idx = globalTasks.value.findIndex(t => String(t.id) === String(taskId))
     if (idx > -1 && task.value) {
       globalTasks.value[idx] = { ...globalTasks.value[idx], ...task.value }
@@ -171,8 +173,8 @@ const displayedAuditLog = computed(() => {
     <div v-else-if="!task" class="relative z-10 w-full max-w-lg bg-white dark:bg-slate-900 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-800 p-8 text-center">
       <UIcon name="i-heroicons-exclamation-circle" class="size-12 text-slate-400 mb-4 mx-auto" />
       <h2 class="text-xl font-bold text-slate-700 dark:text-slate-200 mb-2">Tarefa não encontrada</h2>
-      <p class="text-slate-500 mb-6">A tarefa que você está tentando acessar não existe no Supabase.</p>
-      <UButton color="white" icon="i-heroicons-arrow-left" @click="goBack">Voltar</UButton>
+      <p class="text-slate-500 mb-6">Não foi possível localizar ou acessar esta tarefa.</p>
+      <UButton color="neutral" icon="i-heroicons-arrow-left" @click="goBack">Voltar</UButton>
     </div>
 
     <div v-else class="relative z-10 w-full h-[calc(100dvh-1.5rem)] sm:h-[calc(100dvh-3rem)] lg:h-[calc(100dvh-5rem)] max-w-[1600px] min-h-0 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden">
@@ -180,14 +182,14 @@ const displayedAuditLog = computed(() => {
       <div class="shrink-0 flex flex-wrap items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 sm:px-6 py-2.5 text-xs text-slate-500 gap-2">
         <div class="flex items-center gap-2">
           <UIcon name="i-heroicons-briefcase" class="size-3.5" />
-          <span>{{ task.project || 'Nova Praça Central' }}</span>
+          <span>{{ task.project || 'Sem projeto vinculado' }}</span>
           <span v-if="task.team">/</span>
           <span v-if="task.team" class="flex items-center gap-1">
             <UIcon name="i-heroicons-users" class="size-3.5" /> {{ task.team }}
           </span>
         </div>
         <div class="flex items-center gap-1 sm:gap-3">
-          <UButton variant="ghost" color="gray" icon="i-heroicons-x-mark" size="sm" @click="goBack" title="Fechar" />
+          <UButton variant="ghost" color="neutral" icon="i-heroicons-x-mark" size="sm" @click="goBack" title="Fechar" />
         </div>
       </div>
 
@@ -215,8 +217,8 @@ const displayedAuditLog = computed(() => {
             <div class="flex items-center gap-4">
               <span class="text-sm text-slate-500 w-28 flex items-center gap-2"><UIcon name="i-heroicons-users" class="size-4" /> Responsável</span>
               <div class="flex items-center gap-1.5">
-                <UAvatar :src="task.assignees?.[0]?.avatar || 'https://i.pravatar.cc/80?img=47'" :alt="task.assignees?.[0]?.name || 'Costa Neves'" size="xs" />
-                <span class="text-sm font-medium text-slate-700 dark:text-slate-300 ml-1">{{ task.assignees?.[0]?.name || 'Costa Neves' }}</span>
+                <UAvatar :src="task.assignees?.[0]?.avatar" :alt="task.assignees?.[0]?.name || 'Não atribuído'" size="xs" />
+                <span class="text-sm font-medium text-slate-700 dark:text-slate-300 ml-1">{{ task.assignees?.[0]?.name || 'Não atribuído' }}</span>
               </div>
             </div>
 
@@ -237,10 +239,10 @@ const displayedAuditLog = computed(() => {
           <div class="mb-8 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
             <div class="flex flex-wrap gap-2">
               <UButton size="sm" class="bg-emerald-500 hover:bg-emerald-600" icon="i-heroicons-check-circle" @click="updateStatus('concluido')">Concluir Tarefa</UButton>
-              <UButton size="sm" color="amber" variant="soft" icon="i-heroicons-clock" @click="updateStatus('em-andamento')">Iniciar Trabalho</UButton>
+              <UButton size="sm" color="warning" variant="soft" icon="i-heroicons-clock" @click="updateStatus('em-andamento')">Iniciar Trabalho</UButton>
             </div>
             <div v-if="canEditOrDelete" class="flex gap-2">
-              <UButton size="sm" color="neutral" variant="ghost" icon="i-heroicons-pencil" @click="editTaskOpen = true">Editar</UButton>
+              <UButton size="sm" color="neutral" variant="ghost" icon="i-heroicons-pencil" @click="() => { editTaskOpen = true }">Editar</UButton>
               <UButton size="sm" color="error" variant="ghost" icon="i-heroicons-trash" @click="deleteTask">Excluir</UButton>
             </div>
           </div>
@@ -359,6 +361,6 @@ const displayedAuditLog = computed(() => {
         </div>
       </div>
     </div>
-    <TarefasEditTaskModal v-model:open="editTaskOpen" :task="task" @updated="loadTaskDetails" />
+    <TarefasEditTaskModal v-if="task" v-model:open="editTaskOpen" :task="task" @updated="loadTaskDetails" />
   </div>
 </template>

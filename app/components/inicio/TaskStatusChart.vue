@@ -11,7 +11,6 @@ const categories = computed(() => {
     { label: 'A fazer', color: '#3b82f6', match: (task: Task) => task.status === 'a-fazer' },
     { label: 'Em andamento', color: '#f59e0b', match: (task: Task) => task.status === 'em-andamento' },
     { label: 'Em revisão', color: '#8b5cf6', match: (task: Task) => task.status === 'em-revisao' },
-    { label: 'A validar', color: '#06b6d4', match: (task: Task) => task.status === 'validar' },
     { label: 'Concluídas', color: '#22c55e', match: (task: Task) => task.status === 'concluido' },
     { label: 'Atrasadas', color: '#ef4444', match: (task: Task) => task.status === 'atrasado' },
     { label: 'Pausadas/canceladas', color: '#64748b', match: (task: Task) => ['pausado', 'cancelado'].includes(task.status) },

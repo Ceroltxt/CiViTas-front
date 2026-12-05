@@ -205,7 +205,6 @@ const dashboardStatusRows = computed(() => {
     { label: 'A fazer', matches: ['a-fazer'] },
     { label: 'Em andamento', matches: ['em-andamento'] },
     { label: 'Em revisão', matches: ['em-revisao'] },
-    { label: 'A validar', matches: ['validar'] },
     { label: 'Concluídas', matches: ['concluido'] },
     { label: 'Atrasadas', matches: ['atrasado'] },
     { label: 'Pausadas/canceladas', matches: ['pausado', 'cancelado'] },
@@ -225,12 +224,13 @@ const completedByWeekday = computed(() => {
     if (task.status !== 'concluido' || !task.completedDate) return
     const completed = parseFullDate(task.completedDate)
     if (!completed) return
-    counts[(completed.getDay() + 6) % 7]++
+    const index = (completed.getDay() + 6) % 7
+    counts[index] = (counts[index] ?? 0) + 1
     datedCompleted++
   })
 
-  counts[6] += dashboardTasks.value.filter((task) => task.status === 'concluido').length - datedCompleted
-  return labels.map((label, index) => ({ label, value: counts[index] }))
+  counts[6] = (counts[6] ?? 0) + dashboardTasks.value.filter((task) => task.status === 'concluido').length - datedCompleted
+  return labels.map((label, index) => ({ label, value: counts[index] ?? 0 }))
 })
 
 function escapeCSV(value: string | number) {
@@ -273,13 +273,12 @@ function resetFilter() {
 // Tarefas a fazer para o resumo da home
 const allTasks = useTasksRef()
 const myTasks = computed(() => allTasks.value.filter((task) => task.personal || task.assignees?.some((assignee) => String(assignee.id) === String(user.id))))
-const taskOverviewFilter = ref<'todas' | 'a-fazer' | 'em-andamento' | 'em-revisao' | 'validar' | 'atrasadas' | 'concluidas' | 'pausado'>('todas')
+const taskOverviewFilter = ref<'todas' | 'a-fazer' | 'em-andamento' | 'em-revisao' | 'atrasadas' | 'concluidas' | 'pausado'>('todas')
 const taskOverviewTabs = [
   { id: 'todas', label: 'Todas' },
   { id: 'a-fazer', label: 'A fazer' },
   { id: 'em-andamento', label: 'Em andamento' },
   { id: 'em-revisao', label: 'Em revisão' },
-  { id: 'validar', label: 'A validar' },
   { id: 'atrasadas', label: 'Atrasadas' },
   { id: 'concluidas', label: 'Concluídas' },
   { id: 'pausado', label: 'Pausadas' },
@@ -339,18 +338,20 @@ function openProject(projectId: string) {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <UButton
-          color="white"
+          color="neutral"
+          variant="ghost"
           icon="i-heroicons-arrow-down-tray"
           label="Exportar"
-          class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
+          class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
           @click="exportDashboardCSV"
         />
         <UPopover :popper="{ placement: 'bottom-end' }">
           <UButton
-            color="white"
+            color="neutral"
+          variant="ghost"
             icon="i-heroicons-calendar-days"
             :label="dateLabel"
-            class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 min-w-32 justify-between"
+            class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer min-w-32 justify-between"
             trailing-icon="i-heroicons-chevron-down-20-solid"
           />
           <template #content>

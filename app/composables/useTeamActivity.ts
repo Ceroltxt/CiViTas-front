@@ -37,8 +37,8 @@ export function useTeamActivity(projectName: string, teamName?: string) {
         try {
           const parts = dStr.split(' às ')
           if (parts.length !== 2) return 0
-          const [day, month, year] = parts[0].split('/')
-          const [hour, min] = parts[1].split(':')
+          const [day, month, year] = (parts[0] ?? '').split('/')
+          const [hour, min] = (parts[1] ?? '').split(':')
           return new Date(Number(year), Number(month) - 1, Number(day), Number(hour), Number(min)).getTime()
         } catch {
           return 0

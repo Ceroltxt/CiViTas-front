@@ -52,7 +52,7 @@ import {
   mockTeams,
   mockTimeline,
 } from '~/mocks'
-import type { InicioOverview } from '~/types'
+import type { InicioOverview, Task } from '~/types'
 import { getNavigationForRole, resolveAppRole } from '~/utils/navigation'
 
 export function fetchCurrentUser() {
@@ -75,11 +75,11 @@ export function fetchNotifications() {
 }
 
 export function fetchTasks() {
-  return useApi().get(ENDPOINTS.tasks, tasksSchema, () => mockTasks)
+  return useApi().get<Task[]>(ENDPOINTS.tasks, tasksSchema, () => mockTasks)
 }
 
 export function fetchBoardTasks() {
-  return useApi().get(ENDPOINTS.boardTasks, tasksSchema, () => mockBoardTasks)
+  return useApi().get<Task[]>(ENDPOINTS.boardTasks, tasksSchema, () => mockBoardTasks)
 }
 
 export function fetchTimeline() {
@@ -114,7 +114,7 @@ export async function fetchInicioOverview(): Promise<InicioOverview> {
     get(ENDPOINTS.dashboardMetrics, v.array(dashboardMetricSchema), () => mockDashboardMetrics),
     get(ENDPOINTS.agenda, v.array(agendaItemSchema), () => mockAgenda),
     get(ENDPOINTS.ranking, v.array(rankingEntrySchema), () => mockRanking),
-    get(ENDPOINTS.projects, v.array(projectProgressSchema), () => mockProjects),
+    get(ENDPOINTS.projects, v.array(projectProgressSchema), () => v.array(projectProgressSchema).parse(mockProjects)),
     get(ENDPOINTS.teams, v.array(teamSummarySchema), () => mockTeams),
   ])
   return { metrics, agenda, ranking, projects, teams }

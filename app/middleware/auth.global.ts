@@ -1,5 +1,6 @@
 export default defineNuxtRouteMiddleware(async (to) => {
   const auth = useAuth()
+  const workspace = useWorkspace()
 
   const publicRoutes = [
     '/login',
@@ -8,27 +9,27 @@ export default defineNuxtRouteMiddleware(async (to) => {
     '/reset-password',
   ]
 
-  if (publicRoutes.includes(to.path)) {
-    return
-  }
+  if (publicRoutes.includes(to.path)) return
 
   if (!auth.token.value) {
     auth.clearSession()
     return navigateTo('/login')
   }
 
-  if (!auth.user.value) {
-    const version = auth.sessionVersion.value
+  const version = auth.sessionVersion.value
 
+  if (!auth.user.value) {
     try {
       const user = await auth.fetchUser()
 
-      if (!user) {
-        if (auth.token.value) {
-          return abortNavigation()
-        }
+      if (version !== auth.sessionVersion.value) {
+        return abortNavigation()
+      }
 
-        return navigateTo('/login')
+      if (!user) {
+        return auth.token.value
+          ? abortNavigation()
+          : navigateTo('/login')
       }
     } catch {
       if (version !== auth.sessionVersion.value) {
@@ -55,27 +56,34 @@ export default defineNuxtRouteMiddleware(async (to) => {
     return navigateTo('/ponte')
   }
 
-  const role = (
-    user.app_role
-    || user.role_label
-    || ''
-  ).toLowerCase().trim()
+  if (to.path === '/ponte') return
 
-  if (to.path.startsWith('/admin')) {
-    if (role !== 'admin' && role !== 'administrador') {
-      return navigateTo(auth.resolveRoleRoute(role))
-    }
+  if (!workspace.activeWorkspaceId.value) {
+    return navigateTo('/ponte')
   }
 
-  if (to.path.startsWith('/gestor')) {
-    if (!['gestor', 'admin', 'administrador'].includes(role)) {
-      return navigateTo(auth.resolveRoleRoute(role))
-    }
+  await workspace.fetchWorkspaces()
+
+  if (version !== auth.sessionVersion.value) {
+    return abortNavigation()
   }
 
-  if (to.path.startsWith('/colaborador')) {
-    if (!role) {
-      return navigateTo('/ponte')
-    }
+  if (!workspace.activeWorkspace.value) {
+    return navigateTo('/ponte')
+  }
+
+  const role = workspace.activeRole.value
+
+  if (!role) {
+    return navigateTo('/ponte')
+  }
+
+  const routeRole = to.path.split('/')[1]
+
+  if (
+    ['admin', 'gestor', 'colaborador'].includes(routeRole || '')
+    && routeRole !== role
+  ) {
+    return navigateTo(auth.resolveRoleRoute(role))
   }
 })

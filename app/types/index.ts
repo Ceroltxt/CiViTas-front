@@ -72,7 +72,9 @@ export interface Task {
   priority: PriorityKey
   status: StatusKey
   project?: string
+  projectId?: string
   team?: string
+  teamId?: string
   dueDate?: string
   /** Progresso do projeto associado (0–100), exibido na barra da linha de tarefa. */
   projectProgress?: number
@@ -187,6 +189,7 @@ export interface ProjectProgress {
   totalTasks?: number
   description?: string
   prioridade?: PriorityKey
+  meta?: string | null
   data_previsao_fim?: string
   teams?: ProjectTeam[]
   gestor?: {

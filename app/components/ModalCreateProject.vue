@@ -48,7 +48,7 @@ function onSubmit() {
 </script>
 
 <template>
-  <UModal v-model="isOpen" :ui="{ width: 'w-full sm:max-w-2xl' }">
+  <UModal v-model:open="isOpen" :ui="{ content: 'w-full sm:max-w-2xl' }">
     <template #content>
     <UForm :state="state" @submit="onSubmit" class="flex flex-col h-full">
       <div class="flex items-center justify-between border-b border-slate-200 p-5 dark:border-slate-800">
@@ -61,7 +61,7 @@ function onSubmit() {
             <p class="text-xs text-slate-500">Preencha as informações principais do novo projeto.</p>
           </div>
         </div>
-        <UButton color="neutral" variant="ghost" icon="i-heroicons-x-mark" class="-my-1" @click="isOpen = false" />
+        <UButton color="neutral" variant="ghost" icon="i-heroicons-x-mark" class="-my-1" @click="() => { isOpen = false }" />
       </div>
 
       <div class="p-5 grid gap-5 sm:grid-cols-2">
@@ -74,11 +74,11 @@ function onSubmit() {
         </UFormField>
 
         <UFormField label="Status Inicial">
-          <USelect v-model="state.status" :options="statusOptions" option-attribute="label" class="w-full" />
+          <USelect v-model="state.status" :items="statusOptions" class="w-full" />
         </UFormField>
 
         <UFormField label="Prioridade">
-          <USelect v-model="state.priority" :options="priorityOptions" class="w-full" />
+          <USelect v-model="state.priority" :items="priorityOptions" class="w-full" />
         </UFormField>
 
         <UFormField label="Prazo Previsto (Deadline)">
@@ -103,7 +103,7 @@ function onSubmit() {
       </div>
 
       <div class="flex items-center justify-end gap-3 border-t border-slate-200 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-900/50 rounded-b-lg">
-        <UButton type="button" color="neutral" variant="ghost" label="Cancelar" @click="isOpen = false" />
+        <UButton type="button" color="neutral" variant="ghost" label="Cancelar" @click="() => { isOpen = false }" />
         <UButton type="submit" color="primary" label="Criar Projeto" :disabled="!state.name" />
       </div>
     </UForm>

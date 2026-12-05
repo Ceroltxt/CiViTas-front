@@ -6,8 +6,8 @@ import { fetchAllProjectsFromSupabase } from '~/composables/useUserProjects'
 
 definePageMeta({ sidebarWidget: 'project' })
 
-const projects = useState<any[]>('admin_quadros_projects_cache', () => [])
-const isDataLoaded = useState<boolean>('admin_quadros_loaded', () => false)
+const projects = ref<any[]>([])
+const isDataLoaded = ref<boolean>(false)
 const allTasks = useTasksRef()
 
 onMounted(async () => {
@@ -62,13 +62,12 @@ const responsibleOptions = computed(() => {
 const selectedProjectTasks = computed(() => {
   let list = allTasks.value.filter((t) => !t.personal)
 
-  if (selectedProject.value?.name) {
-    const projName = selectedProject.value.name.toLowerCase()
-    const projFiltered = list.filter((t) => t.project?.toLowerCase() === projName)
-    if (projFiltered.length > 0) {
-      list = projFiltered
-    }
-  }
+  if (!selectedProject.value) return []
+
+  list = list.filter(
+    (t) => t.projectId != null
+      && String(t.projectId) === String(selectedProject.value.id)
+  )
 
   if (search.value.trim()) {
     const term = search.value.trim().toLowerCase()

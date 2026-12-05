@@ -25,10 +25,15 @@ export interface DashboardRankingItem {
 import { getAuthToken } from '~/composables/useTasksData'
 
 export function useDashboardApi() {
+  const workspaceId = useActiveWorkspaceId()
   const config = useRuntimeConfig()
 
   function getHeaders() {
     const headers: Record<string, string> = { Accept: 'application/json' }
+    if (workspaceId.value) {
+      headers['X-Workspace-Id'] = workspaceId.value
+    }
+
     const token = getAuthToken()
     if (token) {
       headers.Authorization = `Bearer ${token}`
@@ -53,7 +58,7 @@ export function useDashboardApi() {
   async function fetchProjects(): Promise<DashboardProjectItem[]> {
     try {
       const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
-      const res = await $fetch<any>(ENDPOINTS.dashboard.projects, {
+      const res = await $fetch<any>('/dashboard/projects', {
         baseURL,
         headers: getHeaders(),
       })

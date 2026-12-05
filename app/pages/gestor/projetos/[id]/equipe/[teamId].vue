@@ -13,20 +13,23 @@ const teamId = route.params.teamId as string
 // ─── Config ──────────────────────────────────────────────────────────────────
 const config = useRuntimeConfig()
 const baseURL = computed(() => (config.public.apiBase as string) || 'http://localhost:8080/api')
+const workspaceContextId = useActiveWorkspaceId()
+
 function authHeaders() {
-  const t = getAuthToken()
-  const headers: Record<string, string> = { Accept: 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }
-  
-  if (typeof document !== 'undefined') {
-    const match = document.cookie.match(/(?:^|;\s*)active_workspace_id=([^;]*)/)
-    if (match?.[1]) {
-      let val = decodeURIComponent(match[1])
-      if (val.startsWith('"') && val.endsWith('"')) {
-        val = val.slice(1, -1)
-      }
-      headers['X-Workspace-Id'] = val
-    }
+  const token = getAuthToken()
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
   }
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  if (workspaceContextId.value) {
+    headers['X-Workspace-Id'] = workspaceContextId.value
+  }
+
   return headers
 }
 
@@ -35,6 +38,13 @@ const gestorProjects = useGestorProjectsRef()
 onMounted(() => fetchUserProjectsFromSupabase())
 
 const project = computed(() => gestorProjects.value.find(p => p.id === projectId))
+
+const projectTeam = computed(() =>
+  project.value?.teams?.find(team => String(team.id) === teamId) as
+    ({ canManage?: boolean; isMember?: boolean } | undefined)
+)
+
+const canManageTeam = computed(() => projectTeam.value?.canManage === true)
 
 // ─── Dados reais da equipe ────────────────────────────────────────────────────
 const teamData = ref<any>(null)    // { id, name, leader, gestorId, memberCount, taskCount, color, initial }
@@ -77,7 +87,12 @@ async function loadColaboradores() {
   if (allColaboradores.value.length > 0) return
   isLoadingColaboradores.value = true
   try {
-    const data = await $fetch<any[]>('/colaboradores', { baseURL: baseURL.value, headers: authHeaders() })
+    const response = await $fetch<any>('/colaboradores', {
+      baseURL: baseURL.value,
+      headers: authHeaders(),
+    })
+
+    const data = Array.isArray(response) ? response : response?.data
     allColaboradores.value = Array.isArray(data) ? data : []
   } catch (e) {
     console.error('Erro ao carregar colaboradores:', e)
@@ -106,6 +121,7 @@ const colaboradoresDisponives = computed(() => {
 })
 
 async function openAddMember() {
+  if (!canManageTeam.value) return
   addMemberSearch.value = ''
   addMemberError.value = null
   addMemberOpen.value = true
@@ -113,7 +129,7 @@ async function openAddMember() {
 }
 
 async function addMemberToTeam(colaboradorId: string) {
-  if (isAddingMember.value) return
+  if (!canManageTeam.value || isAddingMember.value) return
   isAddingMember.value = true
   addMemberError.value = null
   try {
@@ -133,6 +149,7 @@ async function addMemberToTeam(colaboradorId: string) {
 }
 
 async function removeMember(memberId: string) {
+  if (!canManageTeam.value) return
   if (!confirm('Remover este membro da equipe?')) return
   try {
     await $fetch(`/teams/${teamId}/members/${memberId}`, {
@@ -154,7 +171,7 @@ onMounted(() => {
 const teamTasks = computed<Task[]>(() => {
   return tasksRef.value.filter(t => {
     if (t.personal) return false
-    return t.teamId === teamId
+    return String(t.teamId) === teamId && String(t.projectId) === projectId
   })
 })
 
@@ -196,7 +213,7 @@ function addNewSubtask() {
 const toast = useToast()
 
 async function createTeamTask() {
-  if (isCreatingTask.value || !newTask.title.trim() || !newTask.deadline) return
+  if (!canManageTeam.value || isCreatingTask.value || !newTask.title.trim() || !newTask.deadline) return
   isCreatingTask.value = true
 
   const assigneeIdNum = newTask.assigneeId && !isNaN(Number(newTask.assigneeId))
@@ -224,7 +241,7 @@ async function createTeamTask() {
     // Recarregar tarefas globalmente de forma confiável
     await fetchTasksFromSupabase(true)
     
-    toast.add({ title: 'Sucesso', description: 'Tarefa criada com sucesso!', color: 'green' })
+    toast.add({ title: 'Sucesso', description: 'Tarefa criada com sucesso!', color: 'success' })
 
     // Limpar o formulário apenas se der sucesso
     Object.assign(newTask, { title: '', description: '', assigneeId: '', priority: 'media', deadline: '', subtask: '' })
@@ -234,7 +251,7 @@ async function createTeamTask() {
   } catch (e: any) {
     console.error('Erro ao criar tarefa:', e)
     const errorMsg = e?.response?._data?.message || e?.data?.message || 'Verifique os dados e tente novamente.'
-    toast.add({ title: 'Erro ao criar tarefa', description: errorMsg, color: 'red' })
+    toast.add({ title: 'Erro ao criar tarefa', description: errorMsg, color: 'error' })
   } finally {
     isCreatingTask.value = false
   }
@@ -387,7 +404,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               <h2 class="font-semibold text-slate-800 dark:text-slate-100">Tarefas da equipe</h2>
               <p class="text-xs text-slate-400">Acompanhe e distribua as atividades.</p>
             </div>
-            <UButton icon="i-heroicons-plus" size="sm" class="bg-orange-500 hover:bg-orange-600" @click="createTaskOpen = true">
+            <UButton v-if="canManageTeam" icon="i-heroicons-plus" size="sm" class="bg-orange-500 hover:bg-orange-600" @click="() => { createTaskOpen = true }">
               Criar tarefa
             </UButton>
           </div>
@@ -451,7 +468,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               size="sm"
               icon="i-heroicons-user-plus"
               class="bg-violet-600 hover:bg-violet-700 text-white"
-              @click="openAddMember"
+              v-if="canManageTeam" @click="openAddMember"
             >
               Adicionar Membro
             </UButton>
@@ -491,7 +508,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               <button
                 type="button"
                 class="ml-1 flex items-center justify-center size-7 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors opacity-0 group-hover:opacity-100"
-                title="Remover membro"
+                v-if="canManageTeam" title="Remover membro"
                 @click="removeMember(member.id)"
               >
                 <UIcon name="i-heroicons-user-minus" class="size-4" />
@@ -578,7 +595,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               <p class="text-xs text-slate-500">Defina a atividade, responsável e prazo.</p>
             </div>
           </div>
-          <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" @click="createTaskOpen = false" />
+          <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" @click="() => { createTaskOpen = false }" />
         </div>
       </template>
 
@@ -603,7 +620,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               </div>
               <div v-for="(subtask, index) in newSubtasks" :key="index" class="mt-2 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">
                 <span class="flex items-center gap-2"><UIcon name="i-heroicons-check" class="size-4 text-violet-400" />{{ subtask }}</span>
-                <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" size="xs" @click="newSubtasks.splice(index, 1)" />
+                <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" size="xs" @click="() => { newSubtasks.splice(index, 1) }" />
               </div>
             </div>
           </section>
@@ -642,7 +659,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
 
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="outline" @click="createTaskOpen = false">Cancelar</UButton>
+          <UButton color="neutral" variant="outline" @click="() => { createTaskOpen = false }">Cancelar</UButton>
           <UButton
             class="bg-orange-500 hover:bg-orange-600"
             :disabled="!newTask.title || !newTask.deadline || isCreatingTask"

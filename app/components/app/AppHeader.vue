@@ -42,7 +42,7 @@ const taskSearchResults = computed(() => {
 function openTaskFromSearch(task: Task) {
   search.value = "";
   searchOpen.value = false;
-  navigateTo(`/colaborador/tarefa/${task.id}`);
+  navigateTo(`/${appRole.value}/tarefa/${task.id}`);
 }
 
 const { items: notifications, unreadCount } = useNotifications();
@@ -249,7 +249,7 @@ const createOptions = computed(() => {
             </span>
             <span class="min-w-0 flex-1">
               <span
-                class="block truncate text-sm font-semibold text-slate-100"
+                class="block truncate text-sm font-semibold text-slate-800 dark:text-slate-100"
                 >{{ task.title }}</span
               >
               <span class="block truncate text-xs text-slate-400">{{
@@ -321,7 +321,7 @@ const createOptions = computed(() => {
         variant="ghost"
         icon="i-heroicons-question-mark-circle"
         aria-label="Ajuda"
-        @click="helpOpen = true"
+        @click="() => { helpOpen = true }"
       />
 
       <UDropdownMenu :items="userMenu" :ui="{ content: 'w-48' }">

@@ -12,20 +12,47 @@ const search = ref('')
 onMounted(() => fetchUserProjectsFromSupabase())
 
 // ─── Reordenação Simples (Teclado) ──────────────────────────────────────────
-const STORAGE_KEY = 'civitas_project_order_colaborador'
+const orderAuth = useAuth()
+const orderWorkspace = useWorkspace()
+
+const STORAGE_KEY = computed(() => {
+  const userId = orderAuth.user.value?.matricula
+  const workspaceId = orderWorkspace.activeWorkspaceId.value
+
+  if (!userId || !workspaceId) return null
+
+  return `civitas_project_order_v3:${userId}:${workspaceId}:colaborador`
+})
 const projectOrder = ref<string[]>([])
 const movingProjectId = ref<string | null>(null)
 const initialOrderBackup = ref<string[]>([])
 
 function loadOrder() {
+  projectOrder.value = []
+
+  if (!STORAGE_KEY.value) return
+
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) projectOrder.value = JSON.parse(stored)
+    const stored = localStorage.getItem(STORAGE_KEY.value)
+    const parsed = stored ? JSON.parse(stored) : []
+
+    if (Array.isArray(parsed)) {
+      projectOrder.value = parsed.filter(
+        (id): id is string => typeof id === 'string',
+      )
+    }
   } catch {}
 }
 
 function saveOrder() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(projectOrder.value))
+  if (!STORAGE_KEY.value) return
+
+  try {
+    localStorage.setItem(
+      STORAGE_KEY.value,
+      JSON.stringify(projectOrder.value),
+    )
+  } catch {}
 }
 
 onMounted(loadOrder)
@@ -49,7 +76,7 @@ const priorityClass: Record<string, string> = {
   media: 'text-amber-600 bg-amber-50 dark:bg-amber-500/10',
   baixa: 'text-green-600 bg-green-50 dark:bg-green-500/10',
 }
-const statusMeta: Record<string, { label: string, class: string, dot: string }> = {
+const statusMeta = {
   ativo: { label: 'Ativo', class: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30', dot: 'bg-emerald-500' },
   concluido: { label: 'Concluído', class: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30', dot: 'bg-blue-500' },
   planejamento: { label: 'Planejamento', class: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300', dot: 'bg-violet-500' },
@@ -124,9 +151,11 @@ function shiftProject(direction: number) {
   if (idx === -1) return
   const newIdx = idx + direction
   if (newIdx < 0 || newIdx >= currentIds.length) return
-  const temp = currentIds[newIdx]
-  currentIds[newIdx] = currentIds[idx]
-  currentIds[idx] = temp
+  const current = currentIds[idx]
+  const target = currentIds[newIdx]
+  if (current === undefined || target === undefined) return
+  currentIds[newIdx] = current
+  currentIds[idx] = target
   projectOrder.value = currentIds
 }
 
@@ -203,12 +232,12 @@ function cancelMoving() {
             <div class="flex items-center gap-2">
               <span
                 class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1"
-                :class="(statusMeta[project.status] ?? statusMeta.ativo).class"
+                :class="(statusMeta[project.status as keyof typeof statusMeta] ?? statusMeta.ativo).class"
               >
-                <span class="size-1.5 rounded-full" :class="(statusMeta[project.status] ?? statusMeta.ativo).dot" />
-                {{ (statusMeta[project.status] ?? statusMeta.ativo).label }}
+                <span class="size-1.5 rounded-full" :class="(statusMeta[project.status as keyof typeof statusMeta] ?? statusMeta.ativo).dot" />
+                {{ (statusMeta[project.status as keyof typeof statusMeta] ?? statusMeta.ativo).label }}
               </span>
-              <UDropdownMenu :items="getDropdownItems()">
+              <UDropdownMenu :items="getDropdownItems(project)">
                 <UButton
                   color="neutral"
                   variant="ghost"
@@ -234,7 +263,7 @@ function cancelMoving() {
           </p>
 
           <div class="mt-5 flex items-center gap-5 text-xs text-slate-500 dark:text-slate-400">
-            <span class="flex items-center gap-1.5"><UIcon name="i-heroicons-user" class="size-4" /> Macena Souza</span>
+            <span class="flex items-center gap-1.5"><UIcon name="i-heroicons-user" class="size-4" /> {{ project.gestor?.name || 'Sem gestor definido' }}</span>
             <span v-if="project.data_previsao_fim" class="flex items-center gap-1.5">
               <UIcon name="i-heroicons-calendar-days" class="size-4" />
               {{ project.data_previsao_fim }}

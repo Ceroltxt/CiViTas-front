@@ -16,17 +16,17 @@ const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'S
 function parseFullDate(str: string): Date | null {
   const parts = str.split('/')
   if (parts.length !== 3) return null
-  const day = parseInt(parts[0], 10)
-  const month = parseInt(parts[1], 10) - 1
-  const year = parseInt(parts[2], 10)
+  const day = parseInt(parts[0] ?? '', 10)
+  const month = parseInt(parts[1] ?? '', 10) - 1
+  const year = parseInt(parts[2] ?? '', 10)
   return new Date(year, month, day)
 }
 
 function parseShortDate(str: string, year = 2026): Date | null {
   const parts = str.split(' ')
   if (parts.length !== 2) return null
-  const day = parseInt(parts[0], 10)
-  const monthIndex = MONTHS_SHORT.findIndex(m => m.toLowerCase() === parts[1].toLowerCase())
+  const day = parseInt(parts[0] ?? '', 10)
+  const monthIndex = MONTHS_SHORT.findIndex(m => m.toLowerCase() === (parts[1] ?? '').toLowerCase())
   if (monthIndex === -1) return null
   return new Date(year, monthIndex, day)
 }
@@ -48,11 +48,6 @@ const STAT_PRESENTATION = {
     icon: 'i-heroicons-eye',
     iconClass: 'text-white',
     bgClass: 'bg-gradient-to-br from-violet-500 to-purple-600',
-  },
-  validar: {
-    icon: 'i-heroicons-shield-check',
-    iconClass: 'text-white',
-    bgClass: 'bg-gradient-to-br from-cyan-500 to-sky-600',
   },
   atraso: {
     icon: 'i-heroicons-exclamation-triangle',
@@ -96,7 +91,6 @@ export function useDashboardStats(_dateFrom: Ref<string>, _dateTo: Ref<string>, 
     let aFazerCount = 0
     let andamentoCount = 0
     let revisaoCount = 0
-    let validarCount = 0
     let atrasoCount = 0
     let concluidaCount = 0
     let pausadaCount = 0
@@ -119,9 +113,6 @@ export function useDashboardStats(_dateFrom: Ref<string>, _dateTo: Ref<string>, 
         revisaoCount++
       }
 
-      if (task.status === 'validar') {
-        validarCount++
-      }
       
       // 4. Concluídas
       if (task.status === 'concluido') {
@@ -185,12 +176,6 @@ export function useDashboardStats(_dateFrom: Ref<string>, _dateTo: Ref<string>, 
         label: 'Em revisão',
         value: String(revisaoCount),
         ...STAT_PRESENTATION.revisao,
-      },
-      {
-        id: 'validar',
-        label: 'A validar',
-        value: String(validarCount),
-        ...STAT_PRESENTATION.validar,
       },
       {
         id: 'atraso',

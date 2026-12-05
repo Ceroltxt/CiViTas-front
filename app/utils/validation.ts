@@ -111,7 +111,9 @@ export const v = {
         const result = {} as { [K in keyof S]: Infer<S[K]> }
         for (const key in shape) {
           const childPath = path === 'valor' ? key : `${path}.${key}`
-          result[key] = shape[key].parse(record[key], childPath) as Infer<S[typeof key]>
+          const field = shape[key]
+          if (!field) throw new Error(`Schema ausente: ${key}`)
+          result[key] = field.parse(record[key], childPath) as Infer<S[typeof key]>
         }
         return result
       },

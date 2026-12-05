@@ -93,6 +93,7 @@ const selectedTasks = ref<string[]>([]);
 const isSelecting = ref(false);
 const bulkStatusOpen = ref(false);
 const bulkPriorityOpen = ref(false);
+const isBulkSubmitting = ref(false);
 
 watch(activeMainTab, () => {
   selectedTasks.value = [];
@@ -111,29 +112,72 @@ function toggleSelectionMode() {
   }
 }
 
-function bulkDelete() {
-  if (
-    confirm(
-      `Tem certeza que deseja excluir as ${selectedTasks.value.length} tarefas selecionadas?`,
-    )
-  ) {
-    deletePersonalTasks(selectedTasks.value);
-    selectedTasks.value = [];
+async function bulkDelete() {
+  if (isBulkSubmitting.value) return
+
+  if (!confirm(
+    `Tem certeza que deseja excluir as ${selectedTasks.value.length} tarefas selecionadas?`,
+  )) return
+
+  isBulkSubmitting.value = true
+
+  try {
+    const success = await deletePersonalTasks([...selectedTasks.value])
+
+    if (!success) {
+      alert('Não foi possível excluir todas as tarefas selecionadas.')
+    }
+
+    selectedTasks.value = []
+  } finally {
+    isBulkSubmitting.value = false
   }
 }
 
-function bulkStatus(status: PersonalTaskStatus) {
-  updatePersonalTasksStatus(selectedTasks.value, status);
-  selectedTasks.value = [];
-  isSelecting.value = false;
-  bulkStatusOpen.value = false;
+async function bulkStatus(status: PersonalTaskStatus) {
+  if (isBulkSubmitting.value) return
+
+  isBulkSubmitting.value = true
+
+  try {
+    const success = await updatePersonalTasksStatus(
+      [...selectedTasks.value],
+      status,
+    )
+
+    if (!success) {
+      alert('Não foi possível atualizar todas as tarefas selecionadas.')
+    }
+
+    selectedTasks.value = []
+    isSelecting.value = false
+    bulkStatusOpen.value = false
+  } finally {
+    isBulkSubmitting.value = false
+  }
 }
 
-function bulkPriority(priority: PriorityKey) {
-  updatePersonalTasksPriority(selectedTasks.value, priority);
-  selectedTasks.value = [];
-  isSelecting.value = false;
-  bulkPriorityOpen.value = false;
+async function bulkPriority(priority: PriorityKey) {
+  if (isBulkSubmitting.value) return
+
+  isBulkSubmitting.value = true
+
+  try {
+    const success = await updatePersonalTasksPriority(
+      [...selectedTasks.value],
+      priority,
+    )
+
+    if (!success) {
+      alert('Não foi possível atualizar todas as prioridades.')
+    }
+
+    selectedTasks.value = []
+    isSelecting.value = false
+    bulkPriorityOpen.value = false
+  } finally {
+    isBulkSubmitting.value = false
+  }
 }
 
 function openEditTaskModal(task: Task) {
@@ -141,9 +185,13 @@ function openEditTaskModal(task: Task) {
   editTaskOpen.value = true;
 }
 
-function handleDeleteTask(taskId: string) {
-  if (confirm("Tem certeza que deseja excluir esta tarefa pessoal?")) {
-    deletePersonalTask(taskId);
+async function handleDeleteTask(taskId: string) {
+  if (!confirm('Tem certeza que deseja excluir esta tarefa pessoal?')) return
+
+  const success = await deletePersonalTask(taskId)
+
+  if (!success) {
+    alert('Não foi possível excluir a tarefa.')
   }
 }
 
@@ -153,7 +201,11 @@ async function handleKanbanMove(taskId: string, status: StatusKey) {
 
   if (task.personal) {
     if (["a-fazer", "em-andamento", "concluido"].includes(status)) {
-      updatePersonalTask({ ...task, status });
+      const updated = await updateTaskStatusInSupabase(taskId, status);
+
+      if (!updated) {
+        alert('Não foi possível atualizar o status da tarefa.');
+      }
     }
   } else {
     // Tarefa de trabalho: atualiza na API
@@ -249,7 +301,7 @@ const projectFilterLabel = computed(() =>
   selectedProjects.value.length === 0
     ? "Todos"
     : selectedProjects.value.length === 1
-      ? selectedProjects.value[0]
+      ? (selectedProjects.value[0] ?? "Todos")
       : `${selectedProjects.value.length} projetos`,
 );
 const statusFilterLabel = computed(() => {
@@ -257,6 +309,7 @@ const statusFilterLabel = computed(() => {
   if (selectedStatuses.value.length > 1)
     return `${selectedStatuses.value.length} status`;
   const status = selectedStatuses.value[0];
+  if (!status) return 'Todos';
   return status === "pausado-cancelado"
     ? "Pausado/Cancelado"
     : useStatusMeta(status).label;
@@ -265,7 +318,7 @@ const priorityFilterLabel = computed(() =>
   selectedPriorities.value.length === 0
     ? "Todas"
     : selectedPriorities.value.length === 1
-      ? usePriorityMeta(selectedPriorities.value[0]).label
+      ? usePriorityMeta(selectedPriorities.value[0] ?? "media").label
       : `${selectedPriorities.value.length} prioridades`,
 );
 
@@ -643,8 +696,9 @@ function clearFilter(key: "project" | "status" | "priority") {
       </div>
       <div class="flex items-center gap-2">
         <UButton
-          color="white"
-          class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
+          color="neutral"
+          variant="ghost"
+          class="font-medium text-slate-600 hover:bg-slate-100 hover:text-violet-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
           icon="i-heroicons-arrow-down-tray"
           label="Exportar"
           @click="exportAllTasks"
@@ -1240,23 +1294,23 @@ function clearFilter(key: "project" | "status" | "priority") {
         <div class="flex items-center gap-2">
           <!-- Botão Hoje -->
           <UButton
-            color="white"
-            variant="solid"
+            color="neutral"
+          variant="ghost"
             size="sm"
             label="Hoje"
-            class="font-medium text-slate-600 dark:text-slate-300 shadow-sm border border-slate-200 dark:border-slate-700"
+            class="font-medium text-slate-600 hover:bg-slate-100 hover:text-violet-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
             @click="goToCurrentMonth"
           />
 
           <!-- Dropdown Mês/Semana/Dia -->
           <UPopover mode="click">
             <UButton
-              color="white"
-              variant="solid"
+              color="neutral"
+          variant="ghost"
               size="sm"
               :label="calendarViewLabels[calendarViewMode]"
               trailing-icon="i-heroicons-chevron-down"
-              class="font-medium text-slate-600 dark:text-slate-300 shadow-sm border border-slate-200 dark:border-slate-700"
+              class="font-medium text-slate-600 hover:bg-slate-100 hover:text-violet-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
             />
             <template #content>
               <div class="p-2 w-48 shadow-sm">

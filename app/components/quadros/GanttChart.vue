@@ -23,7 +23,7 @@ const localSelected = computed({
 // Agrupamento por projeto
 const groupedTasks = computed(() => {
   if (!props.tasks) return []
-  
+
   const groups: Record<string, Task[]> = {}
   props.tasks.forEach(task => {
     const groupName = task.project || 'Sem Projeto'
@@ -32,7 +32,7 @@ const groupedTasks = computed(() => {
     }
     groups[groupName].push(task)
   })
-  
+
   return Object.entries(groups).map(([title, tasks]) => ({
     title,
     tasks,
@@ -64,38 +64,39 @@ const timelineWeeks = computed<WeekInfo[]>(() => {
   const weeks: WeekInfo[] = []
   const shortDays = ['do', '2ª', '3ª', '4ª', '5ª', '6ª', 'sá']
   const monthsShort = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
-  
+
   for (let w = 0; w < weeksCount; w++) {
     const weekDays: DayInfo[] = []
-    
+
     for (let d = 0; d < 7; d++) {
       const current = new Date(startDate)
       current.setDate(startDate.getDate() + (w * 7) + d)
-      
+
       const isWeekend = current.getDay() === 0 || current.getDay() === 6
       const isToday = current.getDate() === today.getDate() && current.getMonth() === today.getMonth() && current.getFullYear() === today.getFullYear()
-      
+
       weekDays.push({
         date: current,
-        dayLabel: shortDays[current.getDay()],
+        dayLabel: shortDays[current.getDay()] ?? '',
         dayOfMonth: current.getDate(),
         isWeekend,
         isToday
       })
     }
-    
+
     // Pegar o primeiro e ultimo dia da semana para o label
-    const firstDay = weekDays[0].date
-    const lastDay = weekDays[6].date
-    
+    const firstDay = weekDays[0]?.date
+    const lastDay = weekDays[6]?.date
+    if (!firstDay || !lastDay) continue
+
     // Label estilo "W33 ago 17 - 23"
     const firstDayOfYear = new Date(firstDay.getFullYear(), 0, 1)
     const pastDaysOfYear = (firstDay.getTime() - firstDayOfYear.getTime()) / 86400000
     const weekNum = Math.ceil((pastDaysOfYear + firstDayOfYear.getDay() + 1) / 7)
-    
+
     const monthLabel = monthsShort[firstDay.getMonth()]
     const label = `W${weekNum} ${monthLabel} ${firstDay.getDate()} - ${lastDay.getDate()}`
-    
+
     weeks.push({
       label,
       days: weekDays
@@ -135,7 +136,7 @@ function getTaskTimelineStyle(task: Task) {
   const charSum = task.id.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0)
   const startIndex = (charSum % (allDays.value.length - 8)) + 1
   const span = (charSum % 5) + 2 // duração entre 2 e 6 dias
-  
+
   return {
     gridColumn: `${startIndex + 1} / span ${span}`
   }
@@ -146,7 +147,7 @@ onMounted(() => {
   const leftPane = document.getElementById('left-pane-scroll')
   const rightPane = document.getElementById('right-pane-scroll')
   const rightHeader = document.getElementById('right-pane-header-scroll')
-  
+
   if (leftPane && rightPane) {
     let isLeftHover = false
     let isRightHover = false
@@ -161,7 +162,7 @@ onMounted(() => {
         rightPane.scrollTop = leftPane.scrollTop
       }
     })
-    
+
     rightPane.addEventListener('scroll', () => {
       if (isRightHover) {
         leftPane.scrollTop = rightPane.scrollTop
@@ -176,10 +177,10 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col sm:flex-row h-[700px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm">
-    
+
     <!-- PAINEL ESQUERDO: Lista de Tarefas -->
     <div class="w-full sm:w-[420px] lg:w-[480px] xl:w-[540px] shrink-0 flex flex-col border-r border-slate-200 dark:border-slate-800 z-10 bg-white dark:bg-slate-900">
-      
+
       <!-- Cabeçalho do Painel Esquerdo -->
       <div class="h-14 flex items-center border-b border-slate-200 dark:border-slate-800 shrink-0 bg-slate-50/50 dark:bg-slate-900/50">
         <div class="flex-1 px-4 flex items-center">
@@ -199,15 +200,15 @@ onMounted(() => {
       <!-- Corpo do Painel Esquerdo -->
       <div class="flex-1 overflow-y-auto scroll-thin pb-20 relative" id="left-pane-scroll">
         <template v-for="(group, idx) in groupedTasks" :key="group.title">
-          
+
           <!-- Cabeçalho do Grupo -->
-          <div 
+          <div
             class="flex items-center gap-2 px-3 py-2.5 sticky top-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-100 dark:border-slate-800 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors mt-2 first:mt-0"
             @click="toggleGroup(group)"
           >
-            <UIcon 
-              :name="group.expanded.value ? 'i-heroicons-chevron-down' : 'i-heroicons-chevron-right'" 
-              class="size-3.5 text-slate-400 transition-transform" 
+            <UIcon
+              :name="group.expanded.value ? 'i-heroicons-chevron-down' : 'i-heroicons-chevron-right'"
+              class="size-3.5 text-slate-400 transition-transform"
             />
             <UIcon name="i-heroicons-list-bullet" class="size-4 text-slate-500 dark:text-slate-400" />
             <span class="text-[14px] font-bold text-slate-700 dark:text-slate-200">{{ group.title }}</span>
@@ -215,8 +216,8 @@ onMounted(() => {
 
           <!-- Linhas de Tarefas -->
           <div v-show="group.expanded.value">
-            <div 
-              v-for="task in group.tasks" 
+            <div
+              v-for="task in group.tasks"
               :key="task.id"
               class="flex items-center h-[42px] border-b border-slate-50 dark:border-slate-800/50 hover:bg-slate-50/80 dark:hover:bg-slate-800/80 group/row transition-colors"
               draggable="true"
@@ -224,20 +225,20 @@ onMounted(() => {
               <!-- Nome da Tarefa -->
               <div class="flex-1 px-2 flex items-center gap-1.5 truncate">
                 <UIcon name="i-heroicons-bars-2" class="size-3.5 text-slate-400 opacity-0 group-hover/row:opacity-100 cursor-move transition-opacity shrink-0" />
-                <UCheckbox 
-                  v-model="localSelected" 
+                <UCheckbox
+                  v-model="localSelected"
                   :value="task.id"
-                  class="transition-opacity shrink-0" 
+                  class="transition-opacity shrink-0"
                   :class="{'opacity-0 group-hover/row:opacity-100': !localSelected.includes(task.id), 'opacity-100': localSelected.includes(task.id) || props.isSelecting}"
-                  :ui="{ base: 'w-4 h-4' }" 
+                  :ui="{ base: 'w-4 h-4' }"
                 />
-                
-                <UIcon 
-                  :name="statusIconMap[task.status] || 'i-heroicons-check-circle'" 
-                  class="size-[15px] shrink-0 ml-1" 
+
+                <UIcon
+                  :name="statusIconMap[task.status] || 'i-heroicons-check-circle'"
+                  class="size-[15px] shrink-0 ml-1"
                   :class="{'text-blue-500': task.status === 'a-fazer', 'text-amber-500': task.status === 'em-andamento', 'text-emerald-500': task.status === 'concluido', 'text-rose-500': task.status === 'atrasado', 'text-slate-400': !task.status}"
                 />
-                <span 
+                <span
                   class="text-[13px] text-slate-700 dark:text-slate-300 truncate cursor-pointer group-hover/row:text-violet-600 dark:group-hover/row:text-violet-400 transition-colors font-medium"
                   @click="task.personal ? $emit('edit', task) : null"
                 >
@@ -263,26 +264,26 @@ onMounted(() => {
                   </template>
                 </div>
               </div>
-              
+
               <!-- Data Final -->
               <div class="w-24 px-2 flex items-center justify-start border-l border-slate-100/50 dark:border-slate-800/50 h-full">
                 <span class="text-[12px] text-rose-500 font-medium truncate" :class="{'text-slate-500': task.status === 'concluido'}">{{ task.dueDate || 'Sem prazo' }}</span>
               </div>
-              
+
               <!-- Responsável -->
               <div class="w-28 px-2 flex items-center gap-1.5 border-l border-slate-100/50 dark:border-slate-800/50 h-full truncate">
                 <template v-if="task.personal && currentUser">
                   <span class="text-[12px] text-slate-600 dark:text-slate-400 truncate">{{ currentUser.name }}</span>
                 </template>
                 <template v-else-if="task.assignees && task.assignees.length">
-                  <span class="text-[12px] text-slate-600 dark:text-slate-400 truncate">{{ task.assignees[0].name }}</span>
+                  <span class="text-[12px] text-slate-600 dark:text-slate-400 truncate">{{ task.assignees[0]?.name }}</span>
                 </template>
                 <template v-else>
                   <span class="text-[12px] text-slate-400">Não atribuído</span>
                 </template>
               </div>
             </div>
-            
+
             <!-- Botão Add Task -->
             <div class="flex items-center h-[42px] border-b border-slate-50 dark:border-slate-800/30 group/add cursor-pointer hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors" @click="$emit('add-task')">
               <div class="flex-1 pl-[38px] px-4 flex items-center gap-2">
@@ -297,7 +298,7 @@ onMounted(() => {
 
     <!-- PAINEL DIREITO: Timeline de Gantt -->
     <div class="flex-1 flex flex-col bg-slate-50/20 dark:bg-slate-900/50 overflow-hidden relative border-l border-slate-200 dark:border-slate-800">
-      
+
       <!-- Cabeçalho da Timeline -->
       <div class="flex flex-col h-14 border-b border-slate-200 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900 sticky top-0 z-30">
         <div class="flex-1 overflow-hidden">
@@ -305,8 +306,8 @@ onMounted(() => {
             <div class="min-w-max flex flex-col h-full" :style="timelineWidth">
               <!-- Linha Superior (Semanas) -->
               <div class="flex h-7 bg-slate-50/80 dark:bg-slate-900/80">
-                <div 
-                  v-for="week in timelineWeeks" 
+                <div
+                  v-for="week in timelineWeeks"
                   :key="week.label"
                   class="flex items-center justify-center border-r border-slate-200/80 dark:border-slate-700/80 text-[11px] font-bold text-slate-500 tracking-wider"
                   :style="{ width: `${week.days.length * DAY_WIDTH}px` }"
@@ -316,8 +317,8 @@ onMounted(() => {
               </div>
               <!-- Linha Inferior (Dias) -->
               <div class="flex h-7 border-t border-slate-200/60 dark:border-slate-800/60">
-                <div 
-                  v-for="day in allDays" 
+                <div
+                  v-for="day in allDays"
                   :key="day.date.toISOString()"
                   class="flex items-center justify-center border-r border-slate-200/50 dark:border-slate-800/60 text-[10px] text-slate-400 flex-col leading-none pt-0.5"
                   :style="{ width: `${DAY_WIDTH}px` }"
@@ -337,8 +338,8 @@ onMounted(() => {
         <!-- Fundo de Grade e Fins de Semana -->
         <div class="absolute inset-0 pointer-events-none min-w-max h-full" :style="timelineWidth">
           <div class="grid h-full" :style="gridStyle">
-            <div 
-              v-for="(day, i) in allDays" 
+            <div
+              v-for="(day, i) in allDays"
               :key="'bg-'+i"
               class="border-r border-slate-200/40 dark:border-slate-800/50 h-full transition-colors relative"
               :class="{
@@ -356,7 +357,7 @@ onMounted(() => {
         <!-- Renderização das Barras de Tarefas (Sincronizado com as linhas do painel esquerdo) -->
         <div class="relative min-w-max pb-20" :style="timelineWidth">
           <template v-for="group in groupedTasks" :key="group.title">
-            
+
             <!-- Espaço do Cabeçalho do Grupo (altura equivalente ao left pane) -->
             <div class="h-[45px] mt-2 first:mt-0 flex items-center relative border-b border-slate-100 dark:border-slate-800">
                <!-- Hint para criar tarefa (visível no hover da linha toda) -->
@@ -364,15 +365,15 @@ onMounted(() => {
 
             <!-- Barras do Grupo -->
             <div v-show="group.expanded.value">
-              <div 
-                v-for="task in group.tasks" 
+              <div
+                v-for="task in group.tasks"
                 :key="'bar-'+task.id"
                 class="h-[42px] border-b border-transparent relative group/bar hover:bg-slate-100/40 dark:hover:bg-slate-800/40 transition-colors flex items-center"
               >
                 <!-- Grid interno para alinhar as barras nos dias -->
                 <div class="grid absolute inset-0 w-full" :style="gridStyle">
                   <!-- A Barra -->
-                  <div 
+                  <div
                     class="h-[22px] rounded-full shadow-sm relative flex items-center px-2.5 cursor-pointer transition-all hover:brightness-110 z-10 self-center"
                     :class="[barColorMap[task.priority] || 'bg-violet-400']"
                     :style="getTaskTimelineStyle(task)"
@@ -386,23 +387,23 @@ onMounted(() => {
                   </div>
 
                   <!-- Info ao lado da barra (Avatar) -->
-                  <div class="absolute flex items-center gap-2 z-10 self-center" 
-                       :style="{ 
-                         gridColumnStart: parseInt(getTaskTimelineStyle(task).gridColumn.split('/')[0].trim()) + parseInt(getTaskTimelineStyle(task).gridColumn.split('span')[1].trim()), 
-                         marginLeft: '8px' 
+                  <div class="absolute flex items-center gap-2 z-10 self-center"
+                       :style="{
+                         gridColumnStart: parseInt(getTaskTimelineStyle(task).gridColumn.split('/')[0]?.trim() ?? '0') + parseInt(getTaskTimelineStyle(task).gridColumn.split('span')[1]?.trim() ?? '0'),
+                         marginLeft: '8px'
                        }">
                     <template v-if="task.personal && currentUser">
                       <UAvatar :src="currentUser.avatar" :alt="currentUser.name" size="3xs" class="ring-2 ring-white dark:ring-slate-900 shadow-sm" />
                       <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{{ currentUser.name }}</span>
                     </template>
                     <template v-else-if="task.assignees && task.assignees.length">
-                      <UAvatar :src="task.assignees[0].avatar" :alt="task.assignees[0].name" size="3xs" class="ring-2 ring-white dark:ring-slate-900 shadow-sm" />
-                      <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{{ task.assignees[0].name }}</span>
+                      <UAvatar :src="task.assignees[0]?.avatar" :alt="task.assignees[0]?.name" size="3xs" class="ring-2 ring-white dark:ring-slate-900 shadow-sm" />
+                      <span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 truncate max-w-[150px]">{{ task.assignees[0]?.name }}</span>
                     </template>
                   </div>
                 </div>
               </div>
-              
+
               <!-- Espaço do botão Add Task na Timeline -->
               <div class="h-[42px] relative flex items-center border-b border-transparent group/timelineadd cursor-pointer" @click="$emit('add-task')">
                 <div class="grid absolute inset-0 w-full opacity-0 hover:opacity-100 transition-opacity pointer-events-none" :style="gridStyle">
@@ -416,7 +417,7 @@ onMounted(() => {
             </div>
           </template>
         </div>
-        
+
       </div>
     </div>
   </div>

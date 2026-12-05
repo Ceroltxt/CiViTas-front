@@ -16,20 +16,47 @@ const search = ref('')
 const selectedStatus = ref<'todos' | ProjectStatus>('todos')
 
 // ─── Reordenação Simples (Teclado) ──────────────────────────────────────────
-const STORAGE_KEY = 'civitas_project_order_gestor'
+const orderAuth = useAuth()
+const orderWorkspace = useWorkspace()
+
+const STORAGE_KEY = computed(() => {
+  const userId = orderAuth.user.value?.matricula
+  const workspaceId = orderWorkspace.activeWorkspaceId.value
+
+  if (!userId || !workspaceId) return null
+
+  return `civitas_project_order_v3:${userId}:${workspaceId}:gestor`
+})
 const projectOrder = ref<string[]>([])
 const movingProjectId = ref<string | null>(null)
 const initialOrderBackup = ref<string[]>([])
 
 function loadOrder() {
+  projectOrder.value = []
+
+  if (!STORAGE_KEY.value) return
+
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) projectOrder.value = JSON.parse(stored)
+    const stored = localStorage.getItem(STORAGE_KEY.value)
+    const parsed = stored ? JSON.parse(stored) : []
+
+    if (Array.isArray(parsed)) {
+      projectOrder.value = parsed.filter(
+        (id): id is string => typeof id === 'string',
+      )
+    }
   } catch {}
 }
 
 function saveOrder() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(projectOrder.value))
+  if (!STORAGE_KEY.value) return
+
+  try {
+    localStorage.setItem(
+      STORAGE_KEY.value,
+      JSON.stringify(projectOrder.value),
+    )
+  } catch {}
 }
 
 onMounted(loadOrder)
@@ -98,10 +125,7 @@ const filteredProjects = computed(() => {
 })
 
 const auth = useAuth()
-const isRoleAdmin = computed(() => {
-  const r = (auth.user.value?.app_role || auth.user.value?.role || '').toLowerCase()
-  return r === 'admin' || r === 'administrador'
-})
+const isRoleAdmin = computed(() => orderWorkspace.activeRole.value === 'admin')
 
 const newProjectOpen = ref(false)
 const router = useRouter()
@@ -144,9 +168,11 @@ function shiftProject(direction: number) {
   if (idx === -1) return
   const newIdx = idx + direction
   if (newIdx < 0 || newIdx >= currentIds.length) return
-  const temp = currentIds[newIdx]
-  currentIds[newIdx] = currentIds[idx]
-  currentIds[idx] = temp
+  const current = currentIds[idx]
+  const target = currentIds[newIdx]
+  if (current === undefined || target === undefined) return
+  currentIds[newIdx] = current
+  currentIds[idx] = target
   projectOrder.value = currentIds
 }
 
@@ -186,7 +212,7 @@ function cancelMoving() {
           icon="i-heroicons-plus-circle"
           label="Novo Projeto"
           class="bg-violet-600 hover:bg-violet-700 text-white"
-          @click="newProjectOpen = true"
+          @click="() => { newProjectOpen = true }"
         />
         <div class="rounded-2xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
           <p class="text-xs text-slate-400">Projetos vinculados</p>
@@ -244,7 +270,7 @@ function cancelMoving() {
                 <span class="size-1.5 rounded-full" :class="statusMeta[project.status].dot" />
                 {{ statusMeta[project.status].label }}
               </span>
-              <UDropdownMenu :items="getDropdownItems()">
+              <UDropdownMenu :items="getDropdownItems(project)">
                 <UButton
                   color="neutral"
                   variant="ghost"
@@ -267,7 +293,7 @@ function cancelMoving() {
           <p class="mt-2 line-clamp-2 min-h-10 text-sm leading-5 text-slate-500 dark:text-slate-400">{{ project.description }}</p>
 
           <div class="mt-5 flex items-center gap-5 text-xs text-slate-500 dark:text-slate-400">
-            <span class="flex items-center gap-1.5"><UIcon name="i-heroicons-user" class="size-4" /> Macena Souza</span>
+            <span class="flex items-center gap-1.5"><UIcon name="i-heroicons-user" class="size-4" /> {{ project.gestor?.name || 'Sem gestor definido' }}</span>
             <span class="flex items-center gap-1.5"><UIcon name="i-heroicons-calendar-days" class="size-4" /> {{ project.info.deadline }}</span>
           </div>
           <div class="mt-5 border-t border-slate-100 pt-4 dark:border-slate-800">

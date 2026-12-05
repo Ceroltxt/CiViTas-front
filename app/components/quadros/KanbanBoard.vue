@@ -21,23 +21,26 @@ const defaultTasks = useBoardData()
 const boardTasks = computed(() => props.tasks ?? defaultTasks)
 
 const activeColumns = computed<StatusKey[]>(() => {
-  if (props.columns && props.columns.length > 0) return props.columns
+  if (props.columns && props.columns.length > 0) return props.columns.filter(status => status !== 'validar')
   if (props.allStatuses) {
-    return ['a-fazer', 'em-andamento', 'em-revisao', 'validar', 'atrasado', 'concluido', 'pausado', 'cancelado']
+    return ['a-fazer', 'em-andamento', 'em-revisao', 'atrasado', 'concluido', 'pausado', 'cancelado']
   }
-  return ['a-fazer', 'em-andamento', 'em-revisao', 'validar', 'atrasado', 'concluido']
+  return ['a-fazer', 'em-andamento', 'em-revisao', 'atrasado', 'concluido']
 })
 
 const grouped = computed(() => groupByStatus(boardTasks.value))
 const draggedTaskId = ref<string | null>(null)
 
 function onDragStart(taskId: string) {
+  if (!props.interactive) return
   draggedTaskId.value = taskId
 }
 
 function onDrop(status: StatusKey, taskId?: string) {
   const targetId = taskId || draggedTaskId.value
-  if (targetId) {
+  if (props.interactive && targetId && boardTasks.value.some(
+    task => String(task.id) === String(targetId) && task.status !== status
+  )) {
     emit('move', targetId, status)
   }
   draggedTaskId.value = null

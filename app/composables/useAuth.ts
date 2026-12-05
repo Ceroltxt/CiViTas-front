@@ -2,6 +2,7 @@ import { useState, useCookie, navigateTo, useRuntimeConfig } from '#imports'
 import { ENDPOINTS } from '~/services/endpoints'
 import { clearTasksState } from '~/composables/useTasksData'
 import { clearProjectsState } from '~/composables/useUserProjects'
+import { clearTeamsState } from '~/composables/useTeamsData'
 import type { Workspace } from '~/composables/useWorkspace'
 
 export interface AuthFuncionario {
@@ -64,13 +65,7 @@ export function useAuth() {
     () => [],
   )
 
-  const activeWorkspaceCookie = useCookie<string | null>(
-    'active_workspace_id',
-    {
-      maxAge: 60 * 60 * 24 * 7,
-      sameSite: 'lax',
-    },
-  )
+  const activeWorkspaceCookie = useActiveWorkspaceId()
 
   const sessionVersion = useState<number>(
     'auth_session_version',
@@ -92,6 +87,10 @@ export function useAuth() {
     () => false,
   )
 
+  const workspaceCreating = useState<boolean>('workspace_creating', () => false)
+  const workspaceError = useState<string | null>('workspace_error', () => null)
+  const workspaceFetchVersion = useState<number>('workspace_fetch_version', () => 0)
+
   function clearSession(): void {
     sessionVersion.value += 1
 
@@ -102,8 +101,13 @@ export function useAuth() {
     activeWorkspaceCookie.value = null
     workspacesState.value = []
 
+    workspaceCreating.value = false
+    workspaceError.value = null
+    workspaceFetchVersion.value += 1
+
     clearTasksState()
     clearProjectsState()
+    clearTeamsState()
   }
 
   function resolveRoleRoute(role?: string): string {

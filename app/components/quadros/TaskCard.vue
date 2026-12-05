@@ -12,7 +12,7 @@ const emit = defineEmits<{
 
 function openTask() {
   if (route.path.startsWith('/admin')) {
-    navigateTo(`/admin/projetos`)
+    navigateTo(`/admin/tarefa/${props.task.id}`)
   } else if (route.path.startsWith('/gestor')) {
     navigateTo(`/gestor/tarefa/${props.task.id}`)
   } else {
@@ -21,13 +21,17 @@ function openTask() {
 }
 
 function onDragStart(e: DragEvent) {
+  if (props.interactive === false) {
+    e.preventDefault()
+    return
+  }
   e.dataTransfer?.setData('text/plain', String(props.task.id))
   emit('dragStart', String(props.task.id))
 }
 
 const actions = computed(() => [[
   { label: 'Editar', icon: 'i-heroicons-pencil-square', onSelect: () => emit('edit', props.task) },
-  { label: 'Excluir', icon: 'i-heroicons-trash', color: 'error', onSelect: () => emit('delete', props.task.id) },
+  { label: 'Excluir', icon: 'i-heroicons-trash', color: 'error' as const, onSelect: () => emit('delete', props.task.id) },
 ]])
 
 const assignee = computed(() => props.task.personal ? currentUser : props.task.assignees?.[0])
@@ -35,7 +39,8 @@ const assignee = computed(() => props.task.personal ? currentUser : props.task.a
 
 <template>
   <article
-    class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900 cursor-grab active:cursor-grabbing hover:border-violet-300 dark:hover:border-violet-700"
+    class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900 hover:border-violet-300 dark:hover:border-violet-700"
+    :class="interactive !== false ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'"
     :draggable="interactive !== false"
     @click="openTask"
     @dragstart="onDragStart"

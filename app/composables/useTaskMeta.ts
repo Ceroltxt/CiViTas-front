@@ -118,7 +118,7 @@ export function useStatusMeta(key: StatusKey): BadgeMeta {
 }
 
 export function useStatusList(): StatusKey[] {
-  return ['a-fazer', 'em-andamento', 'em-revisao', 'validar', 'concluido']
+  return ['a-fazer', 'em-andamento', 'em-revisao', 'concluido']
 }
 
 export function usePriorityList(): PriorityKey[] {

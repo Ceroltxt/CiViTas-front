@@ -42,7 +42,7 @@ async function handleCreateTeam() {
   const auth = useAuth()
   const gestorMatricula = Number(auth.user.value?.matricula || 0)
 
-  const success = await createTeamInSupabase({
+  const result = await createTeamInSupabase({
     nome: name.value.trim(),
     matricula_gestor: gestorMatricula,
     ID_projeto: Number(selectedProject.value),
@@ -50,11 +50,11 @@ async function handleCreateTeam() {
 
   isSubmitting.value = false
 
-  if (success) {
+  if (result.success) {
     emit('created')
     closeModal()
   } else {
-    errorMessage.value = 'Erro ao criar equipe. Tente novamente.'
+    errorMessage.value = result.error || 'Erro ao criar equipe. Tente novamente.'
   }
 }
 </script>

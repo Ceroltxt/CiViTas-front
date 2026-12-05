@@ -1,236 +1,541 @@
 <script setup lang="ts">
-import type { TableColumn, DropdownMenuItem } from '@nuxt/ui'
-import { useClipboard } from '@vueuse/core'
+import type { TableColumn } from '@nuxt/ui'
+import type { WorkspaceRole } from '~/composables/useWorkspace'
+import {
+  getInviteStatus,
+  useWorkspaceInvites
+} from '~/composables/useWorkspaceInvites'
+import type {
+  WorkspaceMember,
+  WorkspaceInvite,
+  InviteStatus
+} from '~/composables/useWorkspaceInvites'
+
 definePageMeta({ sidebarWidget: 'project' })
 
-
-interface User {
-  id: number
-  name: string
-  position: string
-  email: string
-  role: string
-}
-
 const toast = useToast()
-const { copy } = useClipboard()
+const auth = useAuth()
+const { activeWorkspaceId, activeRole } = useWorkspace()
 
-const data = ref<User[]>([
-  {
-    id: 1,
-    name: 'Lindsay Walton',
-    position: 'Front-end Developer',
-    email: 'lindsay.walton@example.com',
-    role: 'Colaborador'
-  },
-  {
-    id: 2,
-    name: 'Courtney Henry',
-    position: 'Designer',
-    email: 'courtney.henry@example.com',
-    role: 'Colaborador'
-  },
-  {
-    id: 3,
-    name: 'Tom Cook',
-    position: 'Diretor de produção',
-    email: 'tom.cook@example.com',
-    role: 'Colaborador'
-  },
-  {
-    id: 4,
-    name: 'Whitney Francis',
-    position: 'Copywriter',
-    email: 'whitney.francis@example.com',
-    role: 'Colaborador'
-  },
-  {
-    id: 5,
-    name: 'Leonard Krasner',
-    position: 'Senior Designer',
-    email: 'leonard.krasner@example.com',
-    role: 'Administrador'
-  },  
-  {
-    id: 6,
-    name: 'Floyd Miles',
-    position: 'Principal Designer',
-    email: 'floyd.miles@example.com',
-    role: 'Gestor'
-  }
-])
+const {
+  fetchMembers,
+  fetchInvites,
+  sendInvite,
+  revokeInvite
+} = useWorkspaceInvites()
 
-const columns: TableColumn<User>[] = [
-  {
-    accessorKey: 'id',
-    header: 'ID'
-  },
-  {
-    accessorKey: 'name',
-    header: 'Name'
-  },
-  {
-    accessorKey: 'email',
-    header: 'Email'
-  },
-  {
-    accessorKey: 'role',
-    header: 'Role'
-  },
-  {
-    id: 'action'
-  }
-]
+const members = ref<WorkspaceMember[]>([])
+const invites = ref<WorkspaceInvite[]>([])
+const loading = ref(false)
+const saving = ref(false)
+const loadError = ref('')
+const formError = ref('')
+const search = ref('')
+const roleFilter = ref<WorkspaceRole | 'all'>('all')
+const inviteOpen = ref(false)
+const cancelOpen = ref(false)
+const selectedInvite = ref<WorkspaceInvite | null>(null)
+const email = ref('')
+const role = ref<WorkspaceRole>('colaborador')
 
-function getDropdownActions(user: User): DropdownMenuItem[][] {
-  return [
-    [
-      {
-        label: 'Copy user Id',
-        icon: 'i-heroicons-document-duplicate',
-        onSelect: () => {
-          copy(user.id.toString())
-
-          toast.add({
-            title: 'User ID copied to clipboard!',
-            color: 'success',
-            icon: 'i-heroicons-circle-check'
-          })
-        }
-      }
-    ],
-    [
-      {
-        label: 'Edit',
-        icon: 'i-heroicons-pencil'
-      },
-      {
-        label: 'Delete',
-        icon: 'i-heroicons-trash',
-        color: 'error'
-      }
-    ]
-  ]
+const roleLabels: Record<WorkspaceRole, string> = {
+  admin: 'Administrador',
+  gestor: 'Gestor',
+  colaborador: 'Colaborador'
 }
 
+const statusLabels: Record<InviteStatus, string> = {
+  pending: 'Pendente',
+  accepted: 'Aceito',
+  declined: 'Recusado',
+  revoked: 'Cancelado',
+  expired: 'Expirado'
+}
 
+const statusColors = {
+  pending: 'warning',
+  accepted: 'success',
+  declined: 'error',
+  revoked: 'neutral',
+  expired: 'neutral'
+} as const
 
-const items: DropdownMenuItem[][] = [
-  [
-    {
-      label: 'View',
-      icon: 'i-heroicons-eye'
-    },
-    {
-      label: 'Copy',
-      icon: 'i-heroicons-document-duplicate'
-    },
-    {
-      label: 'Edit',
-      icon: 'i-heroicons-pencil'
-    }
-  ],
-  [
-    {
-      label: 'Delete',
-      color: 'error',
-      icon: 'i-heroicons-trash'
-    }
-  ]
+const roleItems = [
+  { label: 'Administrador', value: 'admin' },
+  { label: 'Gestor', value: 'gestor' },
+  { label: 'Colaborador', value: 'colaborador' }
 ]
+
+const filters: {
+  label: string
+  value: WorkspaceRole | 'all'
+}[] = [
+  { label: 'Todos', value: 'all' },
+  { label: 'Administradores', value: 'admin' },
+  { label: 'Gestores', value: 'gestor' },
+  { label: 'Colaboradores', value: 'colaborador' }
+]
+
+const filteredMembers = computed(() => {
+  const term = search.value.trim().toLowerCase()
+
+  return members.value.filter(member => {
+    const matchesRole =
+      roleFilter.value === 'all' ||
+      member.role === roleFilter.value
+
+    const matchesSearch = [
+      member.nome,
+      member.sobrenome,
+      member.email
+    ].filter(Boolean).join(' ').toLowerCase().includes(term)
+
+    return matchesRole && matchesSearch
+  })
+})
+
+const pendingCount = computed(() =>
+  invites.value.filter(
+    invite => getInviteStatus(invite) === 'pending'
+  ).length
+)
+
+const memberColumns: TableColumn<WorkspaceMember>[] = [
+  { accessorKey: 'id', header: 'ID' },
+  { accessorKey: 'nome', header: 'Nome' },
+  { accessorKey: 'email', header: 'E-mail' },
+  { accessorKey: 'role', header: 'Perfil de acesso' }
+]
+
+const inviteColumns: TableColumn<WorkspaceInvite>[] = [
+  { accessorKey: 'email', header: 'E-mail' },
+  { accessorKey: 'role', header: 'Perfil de acesso' },
+  { id: 'status', header: 'Status' },
+  { accessorKey: 'expires_at', header: 'Validade' },
+  { id: 'action', header: 'Ações' }
+]
+
+let generation = 0
+
+function contextValid(version: number) {
+  return version === generation && activeRole.value === 'admin'
+}
+
+function errorMessage(error: unknown, fallback: string) {
+  const err = error as {
+    statusCode?: number
+    response?: { status?: number }
+    data?: { message?: string }
+  }
+
+  const status = err?.statusCode ?? err?.response?.status
+
+  if (status === 401) return 'Sua sessão expirou.'
+  if (status === 403) return 'Você não possui permissão.'
+  if (status === 422) return 'Verifique os dados informados.'
+  if (status === 409) {
+    return err.data?.message || 'A operação não está disponível.'
+  }
+
+  return fallback
+}
+
+async function loadData() {
+  const version = ++generation
+
+  members.value = []
+  invites.value = []
+  loadError.value = ''
+
+  if (activeRole.value !== 'admin' || !activeWorkspaceId.value) {
+    loading.value = false
+    return
+  }
+
+  loading.value = true
+
+  try {
+    const [memberList, inviteList] = await Promise.all([
+      fetchMembers(),
+      fetchInvites()
+    ])
+
+    if (!contextValid(version)) return
+
+    members.value = memberList
+    invites.value = inviteList
+  } catch (error) {
+    if (contextValid(version)) {
+      loadError.value = errorMessage(
+        error,
+        'Não foi possível carregar os acessos.'
+      )
+    }
+  } finally {
+    if (contextValid(version)) loading.value = false
+  }
+}
+
+function openInvite() {
+  email.value = ''
+  role.value = 'colaborador'
+  formError.value = ''
+  inviteOpen.value = true
+}
+
+async function submitInvite() {
+  if (saving.value || activeRole.value !== 'admin') return
+
+  formError.value = ''
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim())) {
+    formError.value = 'Informe um e-mail válido.'
+    return
+  }
+
+  const version = generation
+  saving.value = true
+
+  try {
+    const result = await sendInvite(email.value, role.value)
+
+    if (!contextValid(version)) return
+
+    inviteOpen.value = false
+
+    toast.add({
+      title: result.email_sent
+        ? 'Convite enviado'
+        : 'Convite criado',
+      description: result.email_sent
+        ? 'O convite foi enviado ao e-mail informado.'
+        : 'O convite está disponível, mas o envio do e-mail falhou.',
+      color: result.email_sent ? 'success' : 'warning'
+    })
+
+    await loadData()
+  } catch (error) {
+    if (contextValid(version)) {
+      formError.value = errorMessage(
+        error,
+        'Não foi possível confirmar o envio. Atualize a lista.'
+      )
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+function openCancel(invite: WorkspaceInvite) {
+  if (getInviteStatus(invite) !== 'pending') return
+
+  selectedInvite.value = invite
+  cancelOpen.value = true
+}
+
+async function confirmCancel() {
+  const invite = selectedInvite.value
+
+  if (!invite || saving.value || activeRole.value !== 'admin') return
+
+  const version = generation
+  saving.value = true
+
+  try {
+    await revokeInvite(invite.id)
+
+    if (!contextValid(version)) return
+
+    cancelOpen.value = false
+    selectedInvite.value = null
+
+    toast.add({
+      title: 'Convite cancelado',
+      color: 'success'
+    })
+
+    await loadData()
+  } catch (error) {
+    if (contextValid(version)) {
+      toast.add({
+        title: errorMessage(error, 'Não foi possível cancelar o convite.'),
+        color: 'error'
+      })
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+function formatDate(value: string) {
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime())
+    ? '—'
+    : date.toLocaleDateString('pt-BR')
+}
+
+watch(
+  [activeWorkspaceId, activeRole, auth.sessionVersion],
+  () => {
+    inviteOpen.value = false
+    cancelOpen.value = false
+    selectedInvite.value = null
+    formError.value = ''
+    void loadData()
+  },
+  { immediate: true, flush: 'sync' }
+)
+
+onBeforeUnmount(() => {
+  generation++
+})
 </script>
 
 <template>
   <div class="mx-auto max-w-7xl space-y-5 p-4 sm:p-6">
     <div class="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">Acessos</h1>
-        <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Gerencie usuários, permissões e convites para a plataforma.</p>
+        <h1 class="font-display text-2xl font-bold text-slate-800 dark:text-slate-100">
+          Acessos
+        </h1>
+        <p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+          Gerencie membros, permissões e convites do workspace.
+        </p>
       </div>
+
       <div class="flex items-center gap-3">
-        <UModal title="Convidar colaborador">
-          <UButton
-            class="border border-transparent shadow-sm font-medium text-slate-700 bg-slate-50 dark:bg-slate-900 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
-            icon="i-heroicons-plus"
-            label="Convidar"
-          />
-          <template #body>
-            <div class="space-y-4">
-              <UFormField label="Email">
-                <UInput placeholder="exemplo@email.com" />
-              </UFormField>
-              <UFormField label="Perfil de acesso">
-                <USelect :options="['Administrador', 'Gestor', 'Colaborador']" />
-              </UFormField>
-            </div>
-          </template>
-        </UModal>
+        <UButton
+          color="neutral"
+          variant="outline"
+          icon="i-heroicons-arrow-path"
+          label="Atualizar"
+          :loading="loading"
+          :disabled="saving"
+          @click="loadData"
+        />
+
+        <UButton
+          class="border border-transparent shadow-sm font-medium text-slate-700 bg-slate-50 dark:bg-slate-900 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
+          icon="i-heroicons-plus"
+          label="Convidar"
+          :disabled="loading || saving || activeRole !== 'admin'"
+          @click="openInvite"
+        />
       </div>
     </div>
+
+    <UAlert
+      v-if="loadError"
+      color="error"
+      variant="soft"
+      :title="loadError"
+    />
 
     <div class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
         <button
+          v-for="filter in filters"
+          :key="filter.value"
           type="button"
-          class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-300"
+          class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
+          :class="roleFilter === filter.value
+            ? 'bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-300'
+            : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'"
+          @click="roleFilter = filter.value"
         >
-          Todos
-        </button>
-        <button
-          type="button"
-          class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors text-slate-500 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-        >
-          Administradores
-        </button>
-        <button
-          type="button"
-          class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors text-slate-500 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-        >
-          Gestores
-        </button>
-        <button
-          type="button"
-          class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors text-slate-500 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-        >
-          Colaboradores
+          {{ filter.label }}
         </button>
       </div>
-      <UInput icon="i-heroicons-magnifying-glass" placeholder="Buscar usuários" class="w-full sm:w-56" />
+
+      <UInput
+        v-model="search"
+        icon="i-heroicons-magnifying-glass"
+        placeholder="Buscar usuários"
+        class="w-full sm:w-56"
+      />
     </div>
 
-    <div class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
-      <UTable :data="data" :columns="columns" class="w-full">
-        <template #name-cell="{ row }">
-          <div class="flex items-center gap-3">
-            <UAvatar
-              :src="`https://i.pravatar.cc/120?img=${row.original.id}`"
-              size="md"
-              loading="lazy"
-              :alt="`${row.original.name} avatar`"
-            />
-            <div>
-              <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                {{ row.original.name }}
-              </p>
-              <p class="text-xs text-slate-500">
-                {{ row.original.position }}
-              </p>
-            </div>
-          </div>
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+      <div class="border-b border-slate-200 p-4 dark:border-slate-800">
+        <h2 class="font-semibold">Membros do workspace</h2>
+        <p class="text-xs text-slate-500">
+          {{ members.length }} membros
+        </p>
+      </div>
+
+      <UTable
+        :data="filteredMembers"
+        :columns="memberColumns"
+        :loading="loading"
+        class="w-full"
+      >
+        <template #nome-cell="{ row }">
+          {{ row.original.nome }} {{ row.original.sobrenome }}
         </template>
-        <template #action-cell="{ row }">
-          <div class="flex justify-end">
-            <UDropdownMenu :items="getDropdownActions(row.original)">
-              <UButton
-                icon="i-heroicons-ellipsis-vertical"
-                color="neutral"
-                variant="ghost"
-                aria-label="Ações"
-              />
-            </UDropdownMenu>
-          </div>
+
+        <template #role-cell="{ row }">
+          <UBadge color="neutral" variant="soft">
+            {{ roleLabels[row.original.role] }}
+          </UBadge>
+        </template>
+
+        <template #empty>
+          {{ loadError ? 'Dados indisponíveis.' : 'Nenhum membro encontrado.' }}
         </template>
       </UTable>
-    </div>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+      <div class="flex items-center justify-between border-b border-slate-200 p-4 dark:border-slate-800">
+        <div>
+          <h2 class="font-semibold">Convites enviados</h2>
+          <p class="text-xs text-slate-500">
+            Acompanhe os convites deste workspace.
+          </p>
+        </div>
+
+        <UBadge color="warning" variant="soft">
+          {{ pendingCount }} pendentes
+        </UBadge>
+      </div>
+
+      <UTable
+        :data="invites"
+        :columns="inviteColumns"
+        :loading="loading"
+        class="w-full"
+      >
+        <template #role-cell="{ row }">
+          {{ roleLabels[row.original.role] }}
+        </template>
+
+        <template #status-cell="{ row }">
+          <UBadge
+            :color="statusColors[getInviteStatus(row.original)]"
+            variant="soft"
+          >
+            {{ statusLabels[getInviteStatus(row.original)] }}
+          </UBadge>
+        </template>
+
+        <template #expires_at-cell="{ row }">
+          {{ formatDate(row.original.expires_at) }}
+        </template>
+
+        <template #action-cell="{ row }">
+          <UButton
+            v-if="getInviteStatus(row.original) === 'pending'"
+            color="error"
+            variant="ghost"
+            size="sm"
+            label="Cancelar"
+            :disabled="saving || loading"
+            @click="openCancel(row.original)"
+          />
+        </template>
+
+        <template #empty>
+          {{ loadError ? 'Dados indisponíveis.' : 'Nenhum convite enviado.' }}
+        </template>
+      </UTable>
+    </section>
+
+    <UModal
+      v-model:open="inviteOpen"
+      title="Convidar para o workspace"
+      :dismissible="!saving"
+    >
+      <template #body>
+        <form class="space-y-4" @submit.prevent="submitInvite">
+          <UFormField label="E-mail" required>
+            <UInput
+              v-model="email"
+              type="email"
+              placeholder="exemplo@email.com"
+              class="w-full"
+              :disabled="saving"
+              required
+            />
+          </UFormField>
+
+          <UFormField label="Perfil de acesso" required>
+            <USelect
+              v-model="role"
+              :items="roleItems"
+              class="w-full"
+              :disabled="saving"
+            />
+          </UFormField>
+
+          <p class="text-xs text-slate-500">
+            O convite será válido por 7 dias. A pessoa deverá entrar
+            com o mesmo e-mail e confirmar sua conta.
+          </p>
+
+          <UAlert
+            v-if="formError"
+            color="error"
+            variant="soft"
+            :title="formError"
+          />
+
+          <div class="flex justify-end gap-2">
+            <UButton
+              type="button"
+              color="neutral"
+              variant="ghost"
+              label="Voltar"
+              :disabled="saving"
+              @click="() => { inviteOpen = false }"
+            />
+
+            <UButton
+              type="submit"
+              label="Enviar convite"
+              :loading="saving"
+              :disabled="saving"
+            />
+          </div>
+        </form>
+      </template>
+    </UModal>
+
+    <UModal
+      v-model:open="cancelOpen"
+      title="Cancelar convite"
+      :dismissible="!saving"
+    >
+      <template #body>
+        <div class="space-y-4">
+          <p class="text-sm">
+            Deseja cancelar o convite enviado para
+            <strong>{{ selectedInvite?.email }}</strong>?
+          </p>
+
+          <p class="text-sm text-slate-500">
+            A pessoa não poderá mais aceitar este convite.
+          </p>
+
+          <div class="flex justify-end gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              label="Voltar"
+              :disabled="saving"
+              @click="() => { cancelOpen = false }"
+            />
+
+            <UButton
+              color="error"
+              label="Cancelar convite"
+              :loading="saving"
+              :disabled="saving"
+              @click="confirmCancel"
+            />
+          </div>
+        </div>
+      </template>
+    </UModal>
   </div>
 </template>

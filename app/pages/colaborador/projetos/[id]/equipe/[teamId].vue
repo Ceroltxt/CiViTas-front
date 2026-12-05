@@ -13,20 +13,23 @@ const teamId = route.params.teamId as string
 // ─── Config ──────────────────────────────────────────────────────────────────
 const config = useRuntimeConfig()
 const baseURL = computed(() => (config.public.apiBase as string) || 'http://localhost:8080/api')
+const workspaceContextId = useActiveWorkspaceId()
+
 function authHeaders() {
-  const t = getAuthToken()
-  const headers: Record<string, string> = { Accept: 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }
-  
-  if (typeof document !== 'undefined') {
-    const match = document.cookie.match(/(?:^|;\s*)active_workspace_id=([^;]*)/)
-    if (match?.[1]) {
-      let val = decodeURIComponent(match[1])
-      if (val.startsWith('"') && val.endsWith('"')) {
-        val = val.slice(1, -1)
-      }
-      headers['X-Workspace-Id'] = val
-    }
+  const token = getAuthToken()
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
   }
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  if (workspaceContextId.value) {
+    headers['X-Workspace-Id'] = workspaceContextId.value
+  }
+
   return headers
 }
 

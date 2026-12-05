@@ -1,153 +1,252 @@
 import type { TeamDetail, UserSummary } from '~/types'
 import { getAuthToken } from '~/composables/useTasksData'
+import { getWorkspaceHeaders } from '~/composables/useWorkspace'
 import { ENDPOINTS } from '~/services/endpoints'
 import { ref } from 'vue'
 
 const teamsRef = ref<TeamDetail[]>([])
-let isFetchingTeams = false
+
+let teamsGeneration = 0
+let fetchVersion = 0
 
 function getApiConfig() {
   const config = useRuntimeConfig()
   const token = getAuthToken()
-  const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const workspaceHeaders = getWorkspaceHeaders()
+
+  const baseURL = (config.public.apiBase as string)
+    || 'http://localhost:8080/api'
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...workspaceHeaders,
+  }
+
   if (token) {
     headers.Authorization = `Bearer ${token}`
   }
-  if (typeof document !== 'undefined') {
-    const match = document.cookie.match(/(?:^|;\s*)active_workspace_id=([^;]*)/)
-    if (match?.[1]) {
-      let val = decodeURIComponent(match[1])
-      if (val.startsWith('"') && val.endsWith('"')) {
-        val = val.slice(1, -1)
-      }
-      headers['X-Workspace-Id'] = val
-    }
+
+  return {
+    baseURL,
+    headers,
+    authorized: Boolean(token && workspaceHeaders['X-Workspace-Id']),
   }
-  return { baseURL, headers, token }
+}
+
+export function clearTeamsState(): void {
+  if (import.meta.server) return
+
+  teamsGeneration++
+  fetchVersion++
+  teamsRef.value = []
 }
 
 export async function fetchTeamsFromSupabase(): Promise<void> {
-  if (typeof window === 'undefined') return
-  if (isFetchingTeams) return
+  if (import.meta.server) return
 
-  const { baseURL, headers, token } = getApiConfig()
-  if (!token) return
+  const { baseURL, headers, authorized } = getApiConfig()
 
-  isFetchingTeams = true
+  if (!authorized) {
+    clearTeamsState()
+    return
+  }
+
+  const generation = teamsGeneration
+  const version = ++fetchVersion
+
   try {
-    const res = await $fetch<any>(ENDPOINTS.teams, { baseURL, headers })
+    const res = await $fetch<any>(ENDPOINTS.teams, {
+      baseURL,
+      headers,
+    })
+
+    if (
+      generation !== teamsGeneration
+      || version !== fetchVersion
+    ) return
+
     const list = Array.isArray(res) ? res : res?.data
-    if (Array.isArray(list)) {
-      teamsRef.value = list
+
+    teamsRef.value = Array.isArray(list) ? list : []
+  } catch (error) {
+    if (
+      generation === teamsGeneration
+      && version === fetchVersion
+    ) {
+      teamsRef.value = []
+      console.error('Erro ao buscar equipes:', error)
     }
-  } catch (e) {
-    console.error('Erro ao buscar equipes do Supabase:', e)
-  } finally {
-    isFetchingTeams = false
   }
 }
 
-export async function fetchGestoresFromSupabase(): Promise<UserSummary[]> {
-  try {
-    const { baseURL, headers, token } = getApiConfig()
-    if (!token) return []
+async function fetchWorkspaceUsers(
+  endpoint: string,
+): Promise<UserSummary[]> {
+  if (import.meta.server) return []
 
-    const res = await $fetch<any>('/gestores', { baseURL, headers })
+  const generation = teamsGeneration
+  const nuxtApp = useNuxtApp()
+
+  try {
+    const { baseURL, headers, authorized } = getApiConfig()
+
+    if (!authorized) return []
+
+    const res = await $fetch<any>(endpoint, {
+      baseURL,
+      headers,
+    })
+
+    if (generation !== teamsGeneration) return []
+
     const list = Array.isArray(res) ? res : res?.data
+
     return Array.isArray(list) ? list : []
-  } catch (e) {
-    console.error('Erro ao buscar gestores do Supabase:', e)
+  } catch {
     return []
   }
 }
 
-export async function fetchColaboradoresFromSupabase(): Promise<UserSummary[]> {
-  try {
-    const { baseURL, headers, token } = getApiConfig()
-    if (!token) return []
-
-    const res = await $fetch<any>('/colaboradores', { baseURL, headers })
-    const list = Array.isArray(res) ? res : res?.data
-    return Array.isArray(list) ? list : []
-  } catch (e) {
-    console.error('Erro ao buscar colaboradores do Supabase:', e)
-    return []
-  }
+export function fetchGestoresFromSupabase(): Promise<UserSummary[]> {
+  return fetchWorkspaceUsers('/gestores')
 }
 
-export async function createTeamInSupabase(payload: { nome: string; matricula_gestor: number; ID_projeto?: number | null; membros?: number[], descricao?: string, prazo?: string }): Promise<{success: boolean, error?: string}> {
+export function fetchColaboradoresFromSupabase(): Promise<UserSummary[]> {
+  return fetchWorkspaceUsers('/colaboradores')
+}
+
+export async function createTeamInSupabase(payload: {
+  nome: string
+  matricula_gestor: number
+  ID_projeto?: number | null
+  membros?: number[]
+  descricao?: string
+  prazo?: string
+}): Promise<{ success: boolean; error?: string }> {
+  if (import.meta.server) return { success: false }
+
+  const generation = teamsGeneration
+  const nuxtApp = useNuxtApp()
+
   try {
-    const { baseURL, headers, token } = getApiConfig()
-    if (!token) return { success: false, error: 'Usuário não autenticado' }
+    const { baseURL, headers, authorized } = getApiConfig()
+
+    if (!authorized) {
+      return {
+        success: false,
+        error: 'Workspace não identificado.',
+      }
+    }
 
     const res = await $fetch<any>(ENDPOINTS.teams, {
       method: 'POST',
       baseURL,
       headers,
       body: payload,
+      retry: 0,
     })
 
-    const created = res?.data || res
-    if (created && created.id) {
-      teamsRef.value.unshift(created)
+    if (generation !== teamsGeneration) {
+      return { success: false }
     }
 
-    fetchTeamsFromSupabase()
-    return { success: true }
-  } catch (e: any) {
-    console.error('Erro ao criar equipe no Supabase:', e)
-    return { success: false, error: e.response?._data?.message || e.message || 'Erro desconhecido' }
+    const created = res?.data || res
+
+    if (created?.id) {
+      teamsRef.value = [
+        created,
+        ...teamsRef.value.filter(
+          team => String(team.id) !== String(created.id),
+        ),
+      ]
+    }
+
+    await nuxtApp.runWithContext(() => fetchTeamsFromSupabase())
+
+    return { success: generation === teamsGeneration }
+  } catch (error: any) {
+    return {
+      success: false,
+      error: error.response?._data?.message
+        || 'Não foi possível criar a equipe.',
+    }
   }
 }
 
-export async function updateTeamInSupabase(id: string, payload: { nome?: string; matricula_gestor?: number; membros?: number[] }): Promise<boolean> {
-  try {
-    const { baseURL, headers, token } = getApiConfig()
-    if (!token) return false
+export async function updateTeamInSupabase(
+  id: string,
+  payload: {
+    nome?: string
+    matricula_gestor?: number
+    membros?: number[]
+  },
+): Promise<boolean> {
+  if (import.meta.server) return false
 
-    await $fetch<any>(`${ENDPOINTS.teams}/${id}`, {
+  const generation = teamsGeneration
+  const nuxtApp = useNuxtApp()
+
+  try {
+    const { baseURL, headers, authorized } = getApiConfig()
+
+    if (!authorized) return false
+
+    await $fetch(`${ENDPOINTS.teams}/${id}`, {
       method: 'PUT',
       baseURL,
       headers,
       body: payload,
+      retry: 0,
     })
 
-    fetchTeamsFromSupabase()
-    return true
-  } catch (e) {
-    console.error('Erro ao atualizar equipe no Supabase:', e)
+    if (generation !== teamsGeneration) return false
+
+    await nuxtApp.runWithContext(() => fetchTeamsFromSupabase())
+
+    return generation === teamsGeneration
+  } catch {
     return false
   }
 }
 
-export async function deleteTeamFromSupabase(id: string): Promise<boolean> {
+export async function deleteTeamFromSupabase(
+  id: string,
+): Promise<boolean> {
+  if (import.meta.server) return false
+
+  const generation = teamsGeneration
+  const nuxtApp = useNuxtApp()
+
   try {
-    const { baseURL, headers, token } = getApiConfig()
-    if (!token) return false
+    const { baseURL, headers, authorized } = getApiConfig()
+
+    if (!authorized) return false
 
     await $fetch(`${ENDPOINTS.teams}/${id}`, {
       method: 'DELETE',
       baseURL,
       headers,
+      retry: 0,
     })
 
-    const idx = teamsRef.value.findIndex(t => String(t.id) === String(id))
-    if (idx > -1) {
-      teamsRef.value.splice(idx, 1)
-    }
+    if (generation !== teamsGeneration) return false
 
-    fetchTeamsFromSupabase()
-    return true
-  } catch (e) {
-    console.error('Erro ao excluir equipe no Supabase:', e)
+    teamsRef.value = teamsRef.value.filter(
+      team => String(team.id) !== String(id),
+    )
+
+    await nuxtApp.runWithContext(() => fetchTeamsFromSupabase())
+
+    return generation === teamsGeneration
+  } catch {
     return false
   }
 }
 
 export function useTeamsData(): TeamDetail[] {
-  if (typeof window !== 'undefined') {
+  if (import.meta.client) {
     fetchTeamsFromSupabase()
   }
+
   return teamsRef.value
 }

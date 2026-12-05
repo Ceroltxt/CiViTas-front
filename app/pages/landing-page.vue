@@ -58,8 +58,8 @@ const footerLinks = {
             size="sm"
             @click="toggleTheme()"
         />
-          <UButton variant="outline" color="neutral" size="sm" @click="navigateTo('/login')">Login</UButton>
-          <UButton color="neutral" size="sm" @click="navigateTo('/cadastro')">Cadastrar</UButton>
+          <UButton variant="outline" color="neutral" size="sm" @click="() => { navigateTo('/login') }">Login</UButton>
+          <UButton color="neutral" size="sm" @click="() => { navigateTo('/cadastro') }">Cadastrar</UButton>
         </div>
       </div>
     </nav>
@@ -204,13 +204,13 @@ const footerLinks = {
           <div class="flex gap-3 flex-wrap">
             <button
               class="bg-gradient-to-r from-purple-500 to-orange-500 text-white text-sm font-semibold px-6 py-2.5 rounded-full hover:opacity-90 transition flex items-center gap-2 mt-4"
-              @click="navigateTo('/login')"
+              @click="() => { navigateTo('/login') }"
             >
               Acesso Login <UIcon name="i-lucide-arrow-right" />
             </button>
             <button
               class="border border-slate-300 text-slate-700 text-sm font-semibold px-6 py-2.5 rounded-full hover:bg-slate-50 transition mt-4"
-              @click="navigateTo('/cadastro')"
+              @click="() => { navigateTo('/cadastro') }"
             >
               Cadastrar-se
             </button>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CalendarEvent, PriorityKey, StatusKey, Task } from '~/types'
 import { MONTHS_SHORT, formatMonthLabel } from '~/utils/date'
+import { fetchUserProjectsFromSupabase } from '~/composables/useUserProjects'
 definePageMeta({ sidebarWidget: 'project' })
 const route = useRoute()
 const project = computed(() => useUserProjects().find(item => item.id === route.params.id))
@@ -14,7 +15,7 @@ const showTasks = ref(false)
 if (!project.value) await navigateTo('/gestor/projetos')
 const descriptions: Record<string, string> = { p1: 'Revitalização e acompanhamento das entregas da praça central.', p2: 'Planejamento das manutenções preventivas da frota municipal.', p3: 'Revisão técnica e documental dos processos de licitação.', p4: 'Evolução dos serviços digitais voltados ao cidadão.', p5: 'Organização, análise e aprovação de alvarás.', p6: 'Acompanhamento de melhorias na infraestrutura urbana.' }
 const projectStatuses: Record<string, string> = { p1: 'Ativo', p2: 'Planejamento', p3: 'Concluído', p4: 'Pausado', p5: 'Cancelado', p6: 'Ativo' }
-const projectTasks = computed<Task[]>(() => tasks.value.filter(task => !task.personal && task.project === project.value?.name))
+const projectTasks = computed<Task[]>(() => tasks.value.filter(task => !task.personal && String(task.projectId) === String(route.params.id)))
 const filtered = computed(() => projectTasks.value.filter(task => (!search.value || task.title.toLowerCase().includes(search.value.toLowerCase())) && (!statuses.value.length || statuses.value.includes(task.status)) && (!priorities.value.length || priorities.value.includes(task.priority))))
 const done = computed(() => projectTasks.value.filter(task => task.status === 'concluido').length)
 const progress = computed(() => projectTasks.value.filter(task => task.status === 'em-andamento').length)
@@ -55,6 +56,70 @@ function teamTone(color: string) {
   return teamColorMap[color] ?? { bg: 'bg-slate-100 dark:bg-slate-800', text: 'text-slate-700 dark:text-slate-300' }
 }
 const isCreateTeamOpen = ref(false)
+const currentUser = useCurrentUser()
+const canCreateTeam = computed(() =>
+  !!project.value?.gestor?.id &&
+  String(project.value.gestor.id) === String(currentUser.id)
+)
+const refreshProjects = () => fetchUserProjectsFromSupabase(true)
+
+const canMoveKanban = computed(() => canCreateTeam.value)
+
+const isMovingTask = ref(false)
+const kanbanToast = useToast()
+
+async function handleKanbanMove(taskId: string, status: StatusKey) {
+  if (!canMoveKanban.value || isMovingTask.value) return
+
+  const task = projectTasks.value.find(
+    item => String(item.id) === String(taskId)
+  )
+
+  if (!task || task.status === status) return
+
+  if (!['a-fazer', 'em-andamento', 'em-revisao', 'concluido'].includes(status)) {
+    kanbanToast.add({
+      title: 'Movimentação indisponível',
+      description: 'Este status não pode ser definido pelo Kanban.',
+      color: 'warning',
+    })
+    return
+  }
+
+  isMovingTask.value = true
+
+  try {
+    const updated = await updateTaskStatusInSupabase(
+      taskId,
+      status,
+      'project-kanban'
+    )
+
+    if (!updated) {
+      kanbanToast.add({
+        title: 'Não foi possível mover a tarefa',
+        description: 'Verifique as permissões e o status selecionado.',
+        color: 'error',
+      })
+      return
+    }
+
+    await fetchUserProjectsFromSupabase(true)
+
+    kanbanToast.add({
+      title: updated.status === status
+        ? 'Status atualizado'
+        : 'Tarefa atualizada',
+      description: updated.status === status
+        ? 'A movimentação foi salva.'
+        : 'O status exibido segue as regras de prazo do sistema.',
+      color: 'success',
+    })
+  } finally {
+    isMovingTask.value = false
+  }
+}
+
 </script>
 
 <template>
@@ -65,16 +130,28 @@ const isCreateTeamOpen = ref(false)
     <div class="flex gap-4"><span class="grid size-13 shrink-0 place-items-center rounded-2xl" :class="[projectTone(project.color).surface, projectTone(project.color).text]"><UIcon name="i-heroicons-folder" class="size-6" /></span><div><div class="flex gap-2"><span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">{{ projectStatuses[project.id] }}</span><span class="rounded-full bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-600">Alto impacto</span></div><h1 class="mt-2 font-display text-2xl font-bold text-slate-800 dark:text-slate-100">{{ project.name }}</h1><p class="mt-1 text-sm text-slate-500">{{ descriptions[project.id] }}</p></div></div>
     <div class="grid size-20 place-items-center rounded-full border-[6px] text-xl font-bold text-slate-800 dark:text-slate-100" :class="projectTone(project.color).border">{{ project.progress }}%</div>
    </div>
-   <div class="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3"><p class="flex gap-2 text-slate-500"><UIcon name="i-heroicons-user-circle" class="size-5" /><span><small class="block text-xs text-slate-400">Responsável</small><strong class="text-slate-700 dark:text-slate-200">Macena Souza</strong></span></p><p class="flex gap-2 text-slate-500"><UIcon name="i-heroicons-calendar-days" class="size-5" /><span><small class="block text-xs text-slate-400">Prazo</small><strong class="text-slate-700 dark:text-slate-200">30/08/2026</strong></span></p><p class="flex gap-2 text-slate-500"><UIcon name="i-heroicons-bullseye" class="size-5" /><span><small class="block text-xs text-slate-400">Meta</small><strong class="text-slate-700 dark:text-slate-200">Concluir entregas prioritárias no prazo.</strong></span></p></div>
+   <div class="mt-5 grid gap-4 border-t border-slate-100 pt-4 text-sm sm:grid-cols-3"><p class="flex gap-2 text-slate-500"><UIcon name="i-heroicons-user-circle" class="size-5" /><span><small class="block text-xs text-slate-400">Responsável</small><strong class="text-slate-700 dark:text-slate-200">{{ project?.gestor?.name || "Não definido" }}</strong></span></p><p class="flex gap-2 text-slate-500"><UIcon name="i-heroicons-calendar-days" class="size-5" /><span><small class="block text-xs text-slate-400">Prazo</small><strong class="text-slate-700 dark:text-slate-200">{{ project.data_previsao_fim || "Não definido" }}</strong></span></p><p class="flex gap-2 text-slate-500"><UIcon name="i-heroicons-bullseye" class="size-5" /><span><small class="block text-xs text-slate-400">Meta</small><strong class="text-slate-700 dark:text-slate-200">{{ project?.meta || "Nenhuma meta definida" }}</strong></span></p></div>
   </section>
   <div class="grid grid-cols-2 gap-3 lg:grid-cols-4"><div v-for="stat in [{ label: 'Total', value: projectTasks.length, icon: 'i-heroicons-chart-bar' }, { label: 'Concluídas', value: done, icon: 'i-heroicons-check-circle' }, { label: 'Em andamento', value: progress, icon: 'i-heroicons-clock' }, { label: 'Atrasadas', value: delayed, icon: 'i-heroicons-exclamation-triangle' }]" :key="stat.label" class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900"><div class="flex items-center gap-3"><span class="grid size-9 place-items-center rounded-lg bg-orange-50 text-orange-600"><UIcon :name="stat.icon" class="size-4" /></span><div><p class="text-xl font-bold text-slate-800 dark:text-slate-100">{{ stat.value }}</p><p class="text-xs text-slate-500">{{ stat.label }}</p></div></div></div></div>
 
   <!-- Equipes do projeto -->
-  <section v-if="project.teams?.length" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+  <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
    <div class="flex items-center justify-between">
     <div class="flex items-center gap-2">
      <UIcon name="i-heroicons-user-group" class="size-5 text-violet-500" />
-     <h2 class="font-semibold text-slate-800 dark:text-slate-100">Equipes que você faz parte neste projeto</h2>
+     <div class="flex flex-wrap items-center justify-between gap-3 w-full">
+  <h2 class="font-semibold text-slate-800 dark:text-slate-100">Equipes vinculadas a este projeto</h2>
+  <UButton
+    v-if="canCreateTeam"
+    color="neutral"
+    variant="ghost"
+    size="sm"
+    icon="i-heroicons-plus"
+    label="Criar Equipe"
+    class="font-medium text-slate-600 hover:bg-slate-100 hover:text-violet-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
+    @click="() => { isCreateTeamOpen = true }"
+  />
+</div>
     </div>
    </div>
    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -121,11 +198,23 @@ const isCreateTeamOpen = ref(false)
    <div v-if="showTasks" class="space-y-3 p-4"><div class="flex flex-wrap gap-2"><UInput v-model="search" icon="i-heroicons-magnifying-glass" placeholder="Buscar tarefas" class="w-full sm:w-56" /><UPopover><UButton color="neutral" variant="outline" size="sm" icon="i-heroicons-list-bullet" :label="statuses.length ? String(statuses.length) + ' status' : 'Status: todos'" /><template #content><div class="w-56 p-2"><button v-for="status in useStatusOptions()" :key="status.value" class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-sm hover:bg-slate-50" @click="toggleStatus(status.value)"><span>{{ status.label }}</span><UIcon v-if="statuses.includes(status.value)" name="i-heroicons-check" class="size-4 text-orange-500" /></button></div></template></UPopover><UPopover><UButton color="neutral" variant="outline" size="sm" icon="i-heroicons-flag" :label="priorities.length ? String(priorities.length) + ' prioridades' : 'Prioridade: todas'" /><template #content><div class="w-52 p-2"><button v-for="priority in usePriorityOptions()" :key="priority.value" class="flex w-full items-center justify-between rounded-lg px-2 py-2 text-sm hover:bg-slate-50" @click="togglePriority(priority.value)"><span>{{ priority.label }}</span><UIcon v-if="priorities.includes(priority.value)" name="i-heroicons-check" class="size-4 text-orange-500" /></button></div></template></UPopover></div>
     <TarefasTaskTable v-if="activeView === 'lista' && filtered.length" :tasks="filtered" team-mode :teams="project.teams" />
     <div v-else-if="activeView === 'lista'" class="py-12 text-center text-sm text-slate-400">Nenhuma tarefa encontrada.</div>
-    <QuadrosKanbanBoard v-else-if="activeView === 'kanban'" :tasks="filtered" all-status />
+    <QuadrosKanbanBoard
+      v-else-if="activeView === 'kanban'"
+      :tasks="filtered"
+      :interactive="canMoveKanban && !isMovingTask"
+      all-statuses
+      @move="handleKanbanMove"
+    />
     <QuadrosGanttChart v-else-if="activeView === 'gantt'" :tasks="filtered" />
     <div v-else class="space-y-3"><div class="flex items-center justify-between"><h3 class="font-semibold text-slate-700">{{ formatMonthLabel(calendar.year, calendar.month) }}</h3><div class="flex gap-1"><UButton color="neutral" variant="ghost" size="sm" icon="i-heroicons-chevron-left" @click="shiftMonth(-1)" /><UButton color="neutral" variant="ghost" size="sm" icon="i-heroicons-chevron-right" @click="shiftMonth(1)" /></div></div><CalendarioCalendarMonth :year="calendar.year" :month="calendar.month" :events="events" /></div>
    </div>
   </section>
  </div>
-  <ModalCreateTeam v-model="isCreateTeamOpen" />
+  <ModalCreateTeam
+  v-if="project && canCreateTeam"
+  v-model:open="isCreateTeamOpen"
+  :project-id="project.id"
+  :fixed-gestor-id="project.gestor?.id"
+  @created="refreshProjects"
+/>
 </template>

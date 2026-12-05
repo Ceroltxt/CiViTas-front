@@ -10,12 +10,13 @@ const emit = defineEmits<{ updated: []; deleted: [] }>()
 
 const currentUser = useCurrentUser()
 const auth = useAuth()
+const workspace = useWorkspace()
 const config = useRuntimeConfig()
 const authToken = useCookie<string | null>('auth_token')
 import { ENDPOINTS } from '~/services/endpoints'
 
 const isGestorOrAdmin = computed(() => {
-  const role = (auth.user.value?.app_role || '').toLowerCase()
+  const role = workspace.activeRole.value || ''
   return role === 'gestor' || role === 'admin'
 })
 
@@ -57,7 +58,7 @@ function dueDateToISO(dueDate?: string): string {
   const parts = dueDate.trim().split(/\s+/)
   if (parts.length < 2) return ''
   const day = Number(parts[0])
-  const monthIdx = MONTHS_SHORT.findIndex(m => m.toLowerCase() === parts[1].slice(0, 3).toLowerCase())
+  const monthIdx = MONTHS_SHORT.findIndex(m => m.toLowerCase() === (parts[1] ?? '').slice(0, 3).toLowerCase())
   if (!Number.isInteger(day) || monthIdx === -1) return ''
   const year = new Date().getFullYear()
   return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
@@ -91,11 +92,17 @@ const assigneeDisplay = computed(() => {
 })
 
 async function loadSupabaseData() {
+  availableAssignees.value = []
+  selectedAssignee.value = ''
   if (isPersonal.value || !isGestorOrAdmin.value) return
+  if (!workspace.activeWorkspaceId.value || !authToken.value) return
   
   try {
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
     const headers: Record<string, string> = { Accept: 'application/json' }
+    if (workspace.activeWorkspaceId.value) {
+      headers['X-Workspace-Id'] = workspace.activeWorkspaceId.value
+    }
     if (authToken.value) {
       headers.Authorization = `Bearer ${authToken.value}`
     }
@@ -117,20 +124,8 @@ async function loadSupabaseData() {
       })
     }
 
-    const fetchedAssignees = Array.from(membersMap.values())
-    if (fetchedAssignees.length > 0) {
-      availableAssignees.value = fetchedAssignees
-      if (currentTask.value?.assignees?.[0]) {
-        const currentAssigneeId = String(currentTask.value.assignees[0].id)
-        if (membersMap.has(currentAssigneeId)) {
-          selectedAssignee.value = currentAssigneeId
-        } else {
-          selectedAssignee.value = fetchedAssignees[0].id
-        }
-      } else {
-        selectedAssignee.value = fetchedAssignees[0].id
-      }
-    }
+    availableAssignees.value = Array.from(membersMap.values())
+    selectedAssignee.value = ''
   } catch (e) {
     console.error('Erro ao buscar membros no Supabase:', e)
   }
@@ -178,6 +173,7 @@ function onDragEnter(index: number) {
   if (draggedIndex.value === null || draggedIndex.value === index) return
   const items = [...subtasks.value]
   const dragged = items[draggedIndex.value]
+  if (dragged === undefined) return
   items.splice(draggedIndex.value, 1)
   items.splice(index, 0, dragged)
   subtasks.value = items
@@ -202,30 +198,18 @@ async function handleSave() {
 
   try {
     if (isPersonal.value) {
-      // Personal task: update locally + Supabase
-      const updated: Task = {
-        ...currentTask.value,
-        title: title.value.trim(),
-        description: description.value.trim(),
-        priority: priority.value,
-        dueDate: formatDueDateForDisplay(deadline.value),
-        subtasks: subtasks.value.map(st => ({
-          id: st.id,
-          title: st.title,
-          completed: st.completed,
-        })),
-      }
-      updatePersonalTask(updated)
-      const payload = {
+      const success = await updateTaskInSupabase(currentTask.value.id, {
         nome: title.value.trim(),
         descricao: description.value.trim(),
         prioridade: priority.value,
         data_prazo: deadline.value,
-        subtarefas: subtasks.value, // Send full objects, backend should handle
+        subtarefas: subtasks.value,
+      })
+
+      if (!success) {
+        errorMessage.value = 'Erro ao salvar alterações da tarefa.'
+        return
       }
-      
-      // Also update in Supabase
-      await updateTaskInSupabase(currentTask.value.id, payload)
     } else {
       // Work task: update in Supabase
       const assigneeList = isGestorOrAdmin.value && selectedAssignee.value ? [Number(selectedAssignee.value)] : undefined
@@ -258,21 +242,20 @@ async function handleSave() {
 async function handleDelete() {
   if (isSubmitting.value) return
   if (!currentTask.value?.id) return
+
   if (!confirm('Tem certeza que deseja excluir esta tarefa permanentemente?')) return
 
   isSubmitting.value = true
+  errorMessage.value = ''
 
   try {
-    if (isPersonal.value) {
-      deletePersonalTask(currentTask.value.id)
-    } else {
-      const success = await deleteTaskFromSupabase(currentTask.value.id)
-      if (!success) {
-        errorMessage.value = 'Erro ao excluir tarefa.'
-        isSubmitting.value = false
-        return
-      }
+    const success = await deleteTaskFromSupabase(currentTask.value.id)
+
+    if (!success) {
+      errorMessage.value = 'Erro ao excluir tarefa.'
+      return
     }
+
     emit('deleted')
     closeModal()
   } catch {
@@ -406,7 +389,7 @@ function closeModal() {
                   @click="st.completed = !st.completed"
                 />
                 <input
-                  v-model="subtasks[i].title"
+                  v-model="st.title"
                   type="text"
                   class="flex-1 bg-transparent text-sm text-slate-700 outline-none border-b border-transparent focus:border-violet-500 hover:border-slate-200 transition-colors dark:text-slate-200"
                   :class="{ 'line-through text-slate-400': st.completed }"
@@ -442,6 +425,7 @@ function closeModal() {
                 class="w-full h-[38px] appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 outline-none transition-colors focus:border-violet-500 focus:ring-1 focus:ring-violet-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 :disabled="isSubmitting"
               >
+                <option value="">Manter responsável atual</option>
                 <option v-for="user in availableAssignees" :key="user.id" :value="user.id">
                   {{ user.name }}
                 </option>

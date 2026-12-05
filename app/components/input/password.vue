@@ -2,7 +2,6 @@
 const show = ref(false);
 const password = ref("");
 const email = ref("");
-const password = ref("");
 
 const auth = useAuth();
 const { login, isLoading, errorMessage } = auth;
@@ -33,7 +32,7 @@ async function handleLogin() {
         :aria-label="show ? 'Hide password' : 'Show password'"
         :aria-pressed="show"
         aria-controls="password"
-        @click="show = !show"
+        @click="() => { show = !show }"
       />
     </template>
   </UInput>

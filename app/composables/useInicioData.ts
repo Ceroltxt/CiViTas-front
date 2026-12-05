@@ -21,7 +21,7 @@ import { getLeaderboard } from '~/composables/useRankingSystem'
 export function useInicioData() {
   const agenda: AgendaItem[] = v.array(agendaItemSchema).parse(mockAgenda, 'agenda')
   const ranking: RankingEntry[] = getLeaderboard()
-  const currentUserRank: RankingEntry = ranking.find(r => r.user.id === 'u-costa') || ranking[ranking.length - 1]
+  const currentUserRank: RankingEntry | undefined = ranking.find(r => r.user.id === 'u-costa') || ranking[ranking.length - 1]
   const projects: ProjectProgress[] = v.array(projectProgressSchema).parse(mockProjects, 'projects')
   const teams: TeamSummary[] = v.array(teamSummarySchema).parse(mockTeams, 'teams')
 

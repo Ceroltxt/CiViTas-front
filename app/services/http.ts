@@ -21,7 +21,7 @@ export function useApi() {
   const baseURL = (config.public.apiBase as string | undefined) || "";
 
   const authToken = useCookie<string | null>("auth_token");
-  const workspaceCookie = useCookie<string | null>("active_workspace_id");
+  const workspaceCookie = useActiveWorkspaceId();
 
   const hasBackend = baseURL.length > 0;
 
@@ -50,7 +50,7 @@ export function useApi() {
   async function get<T>(
     path: string,
     schema: Schema<T>,
-    _fallback: () => T,
+    _fallback: () => T | Promise<T>,
     options: RequestOptions = {},
   ): Promise<T> {
     if (!hasBackend) {

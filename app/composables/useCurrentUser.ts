@@ -3,6 +3,13 @@ import type { UserSummary } from '~/types'
 
 export function useCurrentUser(): UserSummary {
   const auth = useAuth()
+  const workspace = useWorkspace()
+
+  const roleLabels = {
+    admin: 'Admin',
+    gestor: 'Gestor',
+    colaborador: 'Colaborador',
+  } as const
 
   return reactive<UserSummary>({
     get id() {
@@ -20,9 +27,9 @@ export function useCurrentUser(): UserSummary {
     },
 
     get role() {
-      const user = auth.user.value
+      const role = workspace.activeRole.value
 
-      return user?.role_label || user?.app_role || ''
+      return role ? roleLabels[role] : ''
     },
 
     get avatar() {

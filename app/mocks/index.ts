@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Dados mock do app — fonte única enquanto não há backend.
  *
  * Estes objetos representam o JSON "cru" que cada endpoint deverá devolver no
@@ -221,18 +221,18 @@ export const mockAgenda: AgendaItem[] = [
 ]
 
 export const mockRanking: RankingEntry[] = [
-  { position: 1, user: { id: 'r1', name: 'Juliana Costa', avatar: 'https://i.pravatar.cc/64?img=5' }, points: 27800 },
-  { position: 2, user: { id: 'r2', name: 'Bruno Rocha', avatar: 'https://i.pravatar.cc/64?img=12' }, points: 26450 },
-  { position: 3, user: { id: 'r3', name: 'Ana Carolyne', avatar: 'https://i.pravatar.cc/64?img=9' }, points: 25900 },
-  { position: 4, user: { id: 'r4', name: 'Pedro Nascimento', avatar: 'https://i.pravatar.cc/64?img=15' }, points: 24300 },
-  { position: 5, user: { id: 'r5', name: 'Beatriz Milani', avatar: 'https://i.pravatar.cc/64?img=20' }, points: 23150 },
+  { position: 1, user: { id: 'r1', name: 'Juliana Costa', avatar: 'https://i.pravatar.cc/64?img=5' }, stars: 27800 },
+  { position: 2, user: { id: 'r2', name: 'Bruno Rocha', avatar: 'https://i.pravatar.cc/64?img=12' }, stars: 26450 },
+  { position: 3, user: { id: 'r3', name: 'Ana Carolyne', avatar: 'https://i.pravatar.cc/64?img=9' }, stars: 25900 },
+  { position: 4, user: { id: 'r4', name: 'Pedro Nascimento', avatar: 'https://i.pravatar.cc/64?img=15' }, stars: 24300 },
+  { position: 5, user: { id: 'r5', name: 'Beatriz Milani', avatar: 'https://i.pravatar.cc/64?img=20' }, stars: 23150 },
 ]
 
 /** Posição do usuário atual no ranking (exibida separadamente no rodapé). */
 export const mockCurrentUserRank: RankingEntry = {
   position: 21,
   user: mockCurrentUser,
-  points: 12400,
+  stars: 12400,
 }
 
 export const mockProjects: ProjectProgress[] = [

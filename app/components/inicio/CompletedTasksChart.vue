@@ -13,9 +13,11 @@ const completedSeries = computed(() => {
   props.tasks.forEach((task) => {
     if (task.status !== 'concluido' || !task.completedDate) return
     const [day, month, year] = task.completedDate.split('/').map(Number)
+    if (day === undefined || month === undefined || year === undefined) return
     const date = new Date(year, month - 1, day)
     if (!Number.isNaN(date.getTime())) {
-      counts[(date.getDay() + 6) % 7]++
+      const index = (date.getDay() + 6) % 7
+      counts[index] = (counts[index] ?? 0) + 1
       datedCompleted++
     }
   })
@@ -23,7 +25,7 @@ const completedSeries = computed(() => {
   // Tarefas concluídas sem data registrada também entram no gráfico, para que
   // o total visual seja sempre igual ao indicador superior.
   const completedTotal = props.tasks.filter((task) => task.status === 'concluido').length
-  counts[6] += completedTotal - datedCompleted
+  counts[6] = (counts[6] ?? 0) + completedTotal - datedCompleted
   return counts
 })
 

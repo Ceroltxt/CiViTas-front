@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue'
 import { navigateTo } from '#imports'
 import { useAuth } from '~/composables/useAuth'
-import { useWorkspace, type Workspace } from '~/composables/useWorkspace'
+import { useWorkspace } from '~/composables/useWorkspace'
+import { useWorkspaceInvites } from '~/composables/useWorkspaceInvites'
+import type { WorkspaceInvite } from '~/composables/useWorkspaceInvites'
 import { clearTasksState, } from '~/composables/useTasksData'
 import { clearProjectsState, } from '~/composables/useUserProjects'
+import { clearTeamsState } from '~/composables/useTeamsData'
 
 definePageMeta({
   layout: 'blank',
@@ -32,10 +35,157 @@ const lastAccessKey = computed(() => {
     ? `civitas-ponte-last-access:${id}`
     : null
 })
-const { fetchWorkspaces, selectWorkspace } = useWorkspace()
+const {
+  workspaces: myWorkspaces,
+  fetchWorkspaces,
+  selectWorkspace,
+  createWorkspace,
+  updateWorkspace,
+  deleteWorkspace,
+  isUpdating,
+  isCreating,
+  workspaceError,
+} = useWorkspace()
+
+const toast = useToast()
+
+const {
+  fetchReceivedInvites,
+  acceptInvite,
+  declineInvite,
+} = useWorkspaceInvites()
+
+const receivedInvites = ref<WorkspaceInvite[]>([])
+const invitesLoading = ref(false)
+const invitesError = ref('')
+const processingInvite = ref<number | null>(null)
+
+let inviteGeneration = 0
+let bridgeMounted = true
+
+function inviteContextValid(version: number, generation: number) {
+  return bridgeMounted
+    && version === auth.sessionVersion.value
+    && generation === inviteGeneration
+}
+
+async function loadReceivedInvites() {
+  const version = auth.sessionVersion.value
+  const generation = ++inviteGeneration
+
+  invitesLoading.value = true
+  invitesError.value = ''
+
+  try {
+    const data = await fetchReceivedInvites()
+
+    if (!inviteContextValid(version, generation)) return
+
+    receivedInvites.value = data
+  } catch {
+    if (inviteContextValid(version, generation)) {
+      invitesError.value = 'Não foi possível carregar os convites.'
+    }
+  } finally {
+    if (inviteContextValid(version, generation)) {
+      invitesLoading.value = false
+    }
+  }
+}
+
+async function respondToInvite(
+  invite: WorkspaceInvite,
+  accept: boolean,
+) {
+  if (
+    processingInvite.value !== null
+    || invitesLoading.value
+    || isCreating.value
+    || isUpdating.value
+    || isLoading.value
+  ) return
+
+  const version = auth.sessionVersion.value
+  const generation = inviteGeneration
+
+  processingInvite.value = invite.id
+  invitesError.value = ''
+
+  try {
+    if (accept) {
+      await acceptInvite(invite.id)
+    } else {
+      await declineInvite(invite.id)
+    }
+
+    if (!inviteContextValid(version, generation)) return
+
+    receivedInvites.value = receivedInvites.value.filter(
+      item => item.id !== invite.id,
+    )
+
+    toast.add({
+      title: accept ? 'Convite aceito!' : 'Convite recusado.',
+      description: accept
+        ? 'Seu acesso ao workspace foi concedido.'
+        : 'O convite foi removido da sua lista.',
+      color: 'success',
+    })
+
+    if (accept) {
+      await reloadWorkspaces()
+    }
+
+    if (!inviteContextValid(version, generation)) return
+
+    await loadReceivedInvites()
+  } catch (error) {
+    if (!inviteContextValid(version, generation)) return
+
+    const err = error as {
+      statusCode?: number
+      response?: { status?: number }
+    }
+
+    const status = err?.statusCode ?? err?.response?.status
+
+    await loadReceivedInvites()
+
+    if (!bridgeMounted || version !== auth.sessionVersion.value) return
+
+    invitesError.value = status === 404 || status === 409
+      ? 'Este convite não está mais disponível.'
+      : 'Não foi possível confirmar a operação. Atualize a lista.'
+  } finally {
+    if (bridgeMounted && version === auth.sessionVersion.value) {
+      processingInvite.value = null
+    }
+  }
+}
+
+function formatInviteDate(value: string) {
+  const date = new Date(value)
+
+  return Number.isNaN(date.getTime())
+    ? 'Não informada'
+    : date.toLocaleDateString('pt-BR')
+}
+
+watch(auth.sessionVersion, () => {
+  inviteGeneration++
+  receivedInvites.value = []
+  invitesLoading.value = false
+  processingInvite.value = null
+  invitesError.value = ''
+}, { flush: 'sync' })
+
+onBeforeUnmount(() => {
+  bridgeMounted = false
+  inviteGeneration++
+})
 
 const currentUser = ref({ name: 'Usuário' })
-const myWorkspaces = ref<Workspace[]>([])
+
 const isLoading = ref(true)
 const lastAccess = ref<LastAccessEntry[]>([])
 
@@ -58,11 +208,13 @@ onMounted(async () => {
         .join(' '),
     }
 
-    const workspaces = await fetchWorkspaces()
+    await Promise.all([
+      fetchWorkspaces(),
+      loadReceivedInvites(),
+    ])
 
     if (version !== auth.sessionVersion.value) return
 
-    myWorkspaces.value = workspaces
     lastAccess.value = readLastAccess()
   } catch {
     if (version === auth.sessionVersion.value) {
@@ -277,6 +429,7 @@ async function enterWorkspace(
 
   clearTasksState()
   clearProjectsState()
+  clearTeamsState()
 
   rememberAccess({
     ...card,
@@ -288,12 +441,153 @@ async function enterWorkspace(
   await navigateTo(targetRoute)
 }
 
+const showEditWorkspace = ref(false)
+const showDeleteWorkspace = ref(false)
+
+const selectedWorkspace = ref<{
+  id: string | number
+  nome: string
+} | null>(null)
+
+const editedName = ref('')
+const deleteConfirmation = ref('')
+
+function openEditWorkspace(id: string | number, nome: string) {
+  if (isUpdating.value || isCreating.value) return
+
+  workspaceError.value = null
+  selectedWorkspace.value = { id, nome }
+  editedName.value = nome
+  showEditWorkspace.value = true
+}
+
+function openDeleteWorkspace(id: string | number, nome: string) {
+  if (isUpdating.value || isCreating.value) return
+
+  workspaceError.value = null
+  selectedWorkspace.value = { id, nome }
+  deleteConfirmation.value = ''
+  showDeleteWorkspace.value = true
+}
+
+function workspaceActions(id: string | number, nome: string) {
+  return [[
+    {
+      label: 'Editar workspace',
+      icon: 'i-lucide-pencil',
+      onSelect: () => openEditWorkspace(id, nome),
+    },
+    {
+      label: 'Excluir workspace',
+      icon: 'i-lucide-trash-2',
+      onSelect: () => openDeleteWorkspace(id, nome),
+    },
+  ]]
+}
+
+function refreshAccessHistory() {
+  const entries = readLastAccess().map(entry => ({
+    ...entry,
+    project: myWorkspaces.value.find(
+      w => String(w.id) === String(entry.id),
+    )?.nome ?? entry.project,
+  }))
+
+  lastAccess.value = entries
+
+  if (import.meta.client && lastAccessKey.value) {
+    try {
+      localStorage.setItem(
+        lastAccessKey.value,
+        JSON.stringify(entries),
+      )
+    } catch {
+      // Falhas no armazenamento não impedem o acesso.
+    }
+  }
+}
+
+async function handleEditWorkspace() {
+  if (!selectedWorkspace.value || isUpdating.value) return
+
+  const version = auth.sessionVersion.value
+
+  const workspace = await updateWorkspace(
+    selectedWorkspace.value.id,
+    editedName.value,
+  )
+
+  if (version !== auth.sessionVersion.value || !workspace) return
+
+  showEditWorkspace.value = false
+  selectedWorkspace.value = null
+  refreshAccessHistory()
+}
+
+async function handleDeleteWorkspace() {
+  if (
+    !selectedWorkspace.value
+    || deleteConfirmation.value !== 'EXCLUIR'
+    || isUpdating.value
+  ) return
+
+  const version = auth.sessionVersion.value
+
+  const deleted = await deleteWorkspace(
+    selectedWorkspace.value.id,
+    deleteConfirmation.value,
+  )
+
+  if (version !== auth.sessionVersion.value || !deleted) return
+
+  clearTasksState()
+  clearProjectsState()
+  clearTeamsState()
+
+  showDeleteWorkspace.value = false
+  selectedWorkspace.value = null
+  deleteConfirmation.value = ''
+
+  refreshAccessHistory()
+}
+
 const showCreateWorkspace = ref(false)
 
 const newWorkspace = ref({
   nome: '',
-  descricao: '',
 })
+
+async function handleCreateWorkspace() {
+  const version = auth.sessionVersion.value
+
+  const workspace = await createWorkspace(
+    newWorkspace.value.nome,
+  )
+
+  if (version !== auth.sessionVersion.value) return
+  if (!workspace) return
+
+  newWorkspace.value.nome = ''
+  showCreateWorkspace.value = false
+  lastAccess.value = readLastAccess()
+}
+
+function openCreateWorkspace() {
+  workspaceError.value = null
+  newWorkspace.value.nome = ''
+  showCreateWorkspace.value = true
+}
+
+async function reloadWorkspaces() {
+  isLoading.value = true
+
+  try {
+    await fetchWorkspaces()
+    lastAccess.value = readLastAccess()
+  } finally {
+    isLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -342,7 +636,20 @@ const newWorkspace = ref({
           alt="Civitas"
           class="h-9 w-auto justify-self-center object-contain"
         />
-        <div />
+        <div class="flex justify-end">
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-mail"
+            size="sm"
+            :label="receivedInvites.length
+              ? `Convites (${receivedInvites.length})`
+              : 'Convites'"
+            :loading="invitesLoading"
+            :disabled="processingInvite !== null || isLoading"
+            @click="loadReceivedInvites"
+          />
+        </div>
       </header>
 
       <section class="mx-auto max-w-2xl pb-7 pt-5 text-center">
@@ -357,6 +664,109 @@ const newWorkspace = ref({
           Você tem acesso a diferentes trabalhos. Escolha o projeto e o seu
           papel para continuar.
         </p>
+      </section>
+
+      <section
+        v-if="receivedInvites.length || invitesError || invitesLoading"
+        class="mb-4 rounded-[20px] border border-violet-200 bg-white p-5 dark:border-violet-900 dark:bg-slate-900 sm:p-6"
+      >
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <UIcon
+              name="i-lucide-mail"
+              class="size-5 text-violet-500"
+            />
+
+            <h2 class="text-[15px] font-bold text-slate-800 dark:text-slate-100">
+              Convites recebidos
+            </h2>
+
+            <UBadge color="neutral" variant="soft">
+              {{ receivedInvites.length }}
+            </UBadge>
+          </div>
+
+          <UButton
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-refresh-cw"
+            label="Atualizar"
+            size="sm"
+            :loading="invitesLoading"
+            :disabled="processingInvite !== null"
+            @click="loadReceivedInvites"
+          />
+        </div>
+
+        <p
+          v-if="invitesError"
+          role="alert"
+          class="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-600 dark:bg-red-950/30 dark:text-red-400"
+        >
+          {{ invitesError }}
+        </p>
+
+        <p
+          v-if="invitesLoading"
+          class="text-sm text-slate-400"
+        >
+          Carregando convites...
+        </p>
+
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <article
+            v-for="invite in receivedInvites"
+            :key="invite.id"
+            class="rounded-2xl border border-violet-100 p-4 dark:border-violet-900"
+          >
+            <div class="flex items-start gap-3">
+              <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300">
+                <UIcon name="i-lucide-building-2" class="size-6" />
+              </div>
+
+              <div class="min-w-0">
+                <h3 class="break-words font-bold text-slate-800 dark:text-slate-100">
+                  {{ invite.workspace?.nome || 'Workspace' }}
+                </h3>
+
+                <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  Você recebeu um convite para participar.
+                </p>
+
+                <p
+                  class="mt-2 text-sm font-semibold"
+                  :class="styleForRole(invite.role).roleDescClass"
+                >
+                  Perfil: {{ styleForRole(invite.role).roleLabel }}
+                </p>
+
+                <p class="mt-1 text-xs text-slate-400">
+                  Válido até {{ formatInviteDate(invite.expires_at) }}
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap justify-end gap-2">
+              <UButton
+                color="neutral"
+                variant="outline"
+                label="Recusar"
+                :disabled="processingInvite !== null || invitesLoading || isCreating || isUpdating || isLoading"
+                @click="() => respondToInvite(invite, false)"
+              />
+
+              <UButton
+                color="primary"
+                icon="i-lucide-check"
+                label="Aceitar convite"
+                class="bg-violet-600 text-white hover:bg-violet-700"
+                :loading="processingInvite === invite.id"
+                :disabled="processingInvite !== null || invitesLoading || isCreating || isUpdating || isLoading"
+                @click="() => respondToInvite(invite, true)"
+              />
+            </div>
+          </article>
+        </div>
       </section>
 
       <section
@@ -383,8 +793,23 @@ const newWorkspace = ref({
           />
         </div>
 
+        <div
+          v-if="!isLoading && workspaceError && !showCreateWorkspace && !showEditWorkspace && !showDeleteWorkspace"
+          role="alert"
+          class="mb-4 rounded-xl bg-red-50 p-4 text-sm text-red-600 dark:bg-red-950/30"
+        >
+          <p>{{ workspaceError }}</p>
+          <UButton
+            class="mt-2"
+            color="error"
+            variant="soft"
+            label="Atualizar lista"
+            @click="reloadWorkspaces"
+          />
+        </div>
+
         <p
-          v-if="!isLoading && !projects.length"
+          v-if="!isLoading && !projects.length && !workspaceError"
           class="rounded-xl bg-slate-50 px-4 py-10 text-center text-sm text-slate-500 dark:bg-slate-800 dark:text-slate-400"
         >
           Você ainda não pertence a nenhum workspace.
@@ -406,6 +831,21 @@ const newWorkspace = ref({
             >
               <UIcon :name="project.badgeIcon" class="size-3.5" />
               <span>{{ project.roleLabel }}</span>
+
+              <UDropdownMenu
+                v-if="project.role === 'admin'"
+                :items="workspaceActions(project.id, project.name)"
+              >
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-lucide-ellipsis-vertical"
+                  size="xs"
+                  square
+                  aria-label="Gerenciar workspace"
+                  :disabled="isUpdating || isCreating || processingInvite !== null"
+                />
+              </UDropdownMenu>
             </div>
 
             <div
@@ -459,18 +899,20 @@ const newWorkspace = ref({
               type="button"
               class="mt-5 flex w-full items-center justify-center gap-1 rounded-xl border py-2.5 text-[14px] font-semibold transition-colors"
               :class="project.btnClass"
+              :disabled="isUpdating || isCreating || processingInvite !== null"
               @click="enterWorkspace(project.id, project.role)"
             >
               Entrar como {{ project.roleLabel }}
               <span class="text-base leading-none">→</span>
             </button>
           </article>
-          <!-- Botão exclusivo do administrador -->
+          <!-- Criação disponível para usuários autenticados -->
           <button
 
             type="button"
             class="flex min-h-73 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/50 p-5 text-center transition-all hover:border-rose-400 hover:bg-rose-50/50 dark:border-slate-700 dark:bg-slate-900/50 dark:hover:border-rose-500 dark:hover:bg-rose-950/20"
-            @click="showCreateWorkspace = true"
+            :disabled="isUpdating || isCreating || processingInvite !== null"
+            @click="openCreateWorkspace"
           >
             <div
               class="mb-4 flex size-14 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400"
@@ -495,7 +937,146 @@ const newWorkspace = ref({
               Novo workspace
             </span>
           </button>
-          <UModal v-model:open="showCreateWorkspace">
+          <UModal
+            v-model:open="showEditWorkspace"
+            :dismissible="!isUpdating"
+          >
+            <template #content>
+              <div class="p-6 space-y-5">
+                <div>
+                  <h2 class="text-xl font-bold text-slate-800 dark:text-white">
+                    Editar workspace
+                  </h2>
+                  <p class="mt-1 text-sm text-slate-400">
+                    Altere o nome do espaço de trabalho.
+                  </p>
+                </div>
+
+                <UFormField label="Nome do workspace" required>
+                  <UInput
+                    v-model="editedName"
+                    :maxlength="100"
+                    :disabled="isUpdating"
+                    class="w-full"
+                    @keydown.enter.prevent="handleEditWorkspace"
+                  />
+                </UFormField>
+
+                <p class="text-right text-xs text-slate-400">
+                  {{ editedName.length }}/100 caracteres
+                </p>
+
+                <p
+                  v-if="workspaceError"
+                  role="alert"
+                  class="text-sm text-red-500"
+                >
+                  {{ workspaceError }}
+                </p>
+
+                <div class="flex justify-end gap-2">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    label="Cancelar"
+                    :disabled="isUpdating"
+                    @click="() => { showEditWorkspace = false }"
+                  />
+
+                  <UButton
+                    color="error"
+                    icon="i-lucide-check"
+                    label="Salvar alterações"
+                    :loading="isUpdating"
+                    :disabled="isUpdating || editedName.trim().length < 3 || editedName.trim().length > 100"
+                    @click="handleEditWorkspace"
+                  />
+                </div>
+              </div>
+            </template>
+          </UModal>
+
+          <UModal
+            v-model:open="showDeleteWorkspace"
+            :dismissible="!isUpdating"
+          >
+            <template #content>
+              <div class="p-6 space-y-5">
+                <div class="flex items-center gap-3">
+                  <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-950">
+                    <UIcon
+                      name="i-lucide-triangle-alert"
+                      class="size-6"
+                    />
+                  </div>
+
+                  <div>
+                    <h2 class="text-xl font-bold text-slate-800 dark:text-white">
+                      Excluir workspace
+                    </h2>
+                    <p class="text-sm text-slate-400">
+                      Esta ação é irreversível.
+                    </p>
+                  </div>
+                </div>
+
+                <p class="text-sm text-slate-600 dark:text-slate-300">
+                  Você está prestes a excluir
+                  <strong>{{ selectedWorkspace?.nome }}</strong>.
+                </p>
+
+                <div class="rounded-xl bg-red-50 p-4 text-sm text-red-600 dark:bg-red-950/30 dark:text-red-400">
+                  Todos os projetos, equipes, tarefas, subtarefas,
+                  registros de anexos, históricos, convites e pontos
+                  deste workspace serão excluídos permanentemente.
+                  As contas dos usuários e os demais workspaces
+                  serão preservados.
+                </div>
+
+                <UFormField
+                  label="Digite EXCLUIR para confirmar"
+                  required
+                >
+                  <UInput
+                    v-model="deleteConfirmation"
+                    placeholder="EXCLUIR"
+                    :disabled="isUpdating"
+                    autocomplete="off"
+                    class="w-full"
+                  />
+                </UFormField>
+
+                <p
+                  v-if="workspaceError"
+                  role="alert"
+                  class="text-sm text-red-500"
+                >
+                  {{ workspaceError }}
+                </p>
+
+                <div class="flex justify-end gap-2">
+                  <UButton
+                    color="neutral"
+                    variant="ghost"
+                    label="Cancelar"
+                    :disabled="isUpdating"
+                    @click="() => { showDeleteWorkspace = false }"
+                  />
+
+                  <UButton
+                    color="error"
+                    icon="i-lucide-trash-2"
+                    label="Excluir workspace"
+                    :loading="isUpdating"
+                    :disabled="isUpdating || deleteConfirmation !== 'EXCLUIR'"
+                    @click="handleDeleteWorkspace"
+                  />
+                </div>
+              </div>
+            </template>
+          </UModal>
+
+          <UModal v-model:open="showCreateWorkspace" :dismissible="!isCreating">
             <template #content>
               <div class="p-6 space-y-5">
                 <div>
@@ -511,26 +1092,31 @@ const newWorkspace = ref({
                   <UFormField label="Nome do workspace" required>
                     <UInput
                       v-model="newWorkspace.nome"
+                      :maxlength="100"
+                      :disabled="isCreating"
+                      @keydown.enter.prevent="handleCreateWorkspace"
                       placeholder="Ex: Plataforma E-commerce"
                       class="w-full"
                     />
                   </UFormField>
 
-                  <UFormField label="Descrição">
-                    <UTextarea
-                      v-model="newWorkspace.descricao"
-                      placeholder="Descreva o objetivo deste workspace..."
-                      :rows="3"
-                      class="w-full"
-                    />
-                  </UFormField>
+
                 </div>
+
+                <p
+                  v-if="workspaceError"
+                  role="alert"
+                  class="text-sm text-red-500"
+                >
+                  {{ workspaceError }}
+                </p>
 
                 <div class="flex justify-end gap-2">
                   <UButton
                     color="neutral"
                     variant="ghost"
                     label="Cancelar"
+                    :disabled="isCreating"
                     @click="() => {showCreateWorkspace = false}"
                   />
 
@@ -538,7 +1124,9 @@ const newWorkspace = ref({
                     color="error"
                     icon="i-lucide-plus"
                     label="Criar workspace"
-                    disabled
+                    :loading="isCreating"
+                    :disabled="isCreating || newWorkspace.nome.trim().length < 3"
+                    @click="handleCreateWorkspace"
 
                   />
                 </div>

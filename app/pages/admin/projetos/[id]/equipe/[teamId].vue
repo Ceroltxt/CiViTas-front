@@ -13,20 +13,23 @@ const teamId = route.params.teamId as string
 // ─── Config ──────────────────────────────────────────────────────────────────
 const config = useRuntimeConfig()
 const baseURL = computed(() => (config.public.apiBase as string) || 'http://localhost:8080/api')
+const workspaceContextId = useActiveWorkspaceId()
+
 function authHeaders() {
-  const t = getAuthToken()
-  const headers: Record<string, string> = { Accept: 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }
-  
-  if (typeof document !== 'undefined') {
-    const match = document.cookie.match(/(?:^|;\s*)active_workspace_id=([^;]*)/)
-    if (match?.[1]) {
-      let val = decodeURIComponent(match[1])
-      if (val.startsWith('"') && val.endsWith('"')) {
-        val = val.slice(1, -1)
-      }
-      headers['X-Workspace-Id'] = val
-    }
+  const token = getAuthToken()
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
   }
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`
+  }
+
+  if (workspaceContextId.value) {
+    headers['X-Workspace-Id'] = workspaceContextId.value
+  }
+
   return headers
 }
 
@@ -223,7 +226,7 @@ async function createTeamTask() {
     // Recarregar tarefas globalmente de forma confiável
     await fetchTasksFromSupabase(true)
     
-    toast.add({ title: 'Sucesso', description: 'Tarefa criada com sucesso!', color: 'green' })
+    toast.add({ title: 'Sucesso', description: 'Tarefa criada com sucesso!', color: 'success' })
 
     // Limpar o formulário apenas se der sucesso
     Object.assign(newTask, { title: '', description: '', assigneeId: '', priority: 'media', deadline: '', subtask: '' })
@@ -233,7 +236,7 @@ async function createTeamTask() {
   } catch (e: any) {
     console.error('Erro ao criar tarefa:', e)
     const errorMsg = e?.response?._data?.message || e?.data?.message || 'Verifique os dados e tente novamente.'
-    toast.add({ title: 'Erro ao criar tarefa', description: errorMsg, color: 'red' })
+    toast.add({ title: 'Erro ao criar tarefa', description: errorMsg, color: 'error' })
   } finally {
     isCreatingTask.value = false
   }
@@ -380,7 +383,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               <h2 class="font-semibold text-slate-800 dark:text-slate-100">Tarefas da equipe</h2>
               <p class="text-xs text-slate-400">Acompanhe e distribua as atividades.</p>
             </div>
-            <UButton icon="i-heroicons-plus" size="sm" class="bg-orange-500 hover:bg-orange-600" @click="createTaskOpen = true">
+            <UButton icon="i-heroicons-plus" size="sm" class="bg-orange-500 hover:bg-orange-600" @click="() => { createTaskOpen = true }">
               Criar tarefa
             </UButton>
           </div>
@@ -400,7 +403,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
                   v-for="task in teamTasks"
                   :key="task.id"
                   class="group cursor-pointer border-b border-slate-100 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/80"
-                  @click="navigateTo(`/admin/projetos/${projectId}`)"
+                  @click="navigateTo(`/admin/tarefa/${task.id}`)"
                 >
                   <td class="px-4 py-3 text-sm font-semibold text-slate-800 dark:text-slate-200">{{ task.title }}</td>
                   <td class="px-4 py-3 text-sm whitespace-nowrap"><UiStatusBadge :status="task.status" /></td>
@@ -557,7 +560,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               <p class="text-xs text-slate-500">Defina a atividade, responsável e prazo.</p>
             </div>
           </div>
-          <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" @click="createTaskOpen = false" />
+          <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" @click="() => { createTaskOpen = false }" />
         </div>
       </template>
       <template #body>
@@ -581,7 +584,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
               </div>
               <div v-for="(subtask, index) in newSubtasks" :key="index" class="mt-2 flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">
                 <span class="flex items-center gap-2"><UIcon name="i-heroicons-check" class="size-4 text-violet-400" />{{ subtask }}</span>
-                <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" size="xs" @click="newSubtasks.splice(index, 1)" />
+                <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" size="xs" @click="() => { newSubtasks.splice(index, 1) }" />
               </div>
             </div>
           </section>
@@ -618,7 +621,7 @@ const teamLeader = computed(() => teamGestor.value?.name || teamData.value?.lead
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="outline" @click="createTaskOpen = false">Cancelar</UButton>
+          <UButton color="neutral" variant="outline" @click="() => { createTaskOpen = false }">Cancelar</UButton>
           <UButton
             class="bg-orange-500 hover:bg-orange-600"
             :disabled="!newTask.title || !newTask.deadline || isCreatingTask"

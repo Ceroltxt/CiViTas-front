@@ -46,13 +46,11 @@ function projectSurface(color: string) {
   return surfaces[color] ?? 'from-slate-50 via-white to-violet-50/70 dark:from-slate-900 dark:via-slate-900 dark:to-violet-950/20'
 }
 
-function getTeamStatus(teamId: string) {
-  // Gerando um status mockado e estável baseado no final do ID da equipe
-  // para exibir as opções pedidas ("ativa", "concluida", "atrasados")
-  const val = teamId.charCodeAt(teamId.length - 1)
-  if (val % 3 === 0) return { label: 'Concluída', class: 'text-emerald-700 bg-emerald-50 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30' }
-  if (val % 3 === 1) return { label: 'Atrasada', class: 'text-rose-700 bg-rose-50 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30' }
-  return { label: 'Ativa', class: 'text-violet-700 bg-violet-50 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30' }
+function getTeamStatus(team: { canManage?: boolean; isMember?: boolean }) {
+  return {
+    label: team.canManage ? 'Gerenciada' : team.isMember ? 'Membro' : 'Vinculada',
+    class: 'text-slate-600 bg-slate-100 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700',
+  }
 }
 
 </script>
@@ -131,9 +129,9 @@ function getTeamStatus(teamId: string) {
                 <!-- Status da equipe -->
                 <span 
                   class="shrink-0 inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ring-1"
-                  :class="getTeamStatus(team.id).class"
+                  :class="getTeamStatus(team).class"
                 >
-                  {{ getTeamStatus(team.id).label }}
+                  {{ getTeamStatus(team).label }}
                 </span>
               </div>
               

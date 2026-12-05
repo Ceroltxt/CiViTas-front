@@ -4,6 +4,11 @@ import type { Task, ProjectTeam } from '~/types'
 const selectedIds = defineModel<string[]>('selectedIds', { default: () => [] })
 const props = defineProps<{ tasks: Task[], isPersonal?: boolean, isSelecting?: boolean, readonly?: boolean, teamMode?: boolean, teams?: ProjectTeam[] }>()
 
+defineEmits<{
+  edit: [task: Task]
+  delete: [id: string]
+}>()
+
 const allSelected = computed({
   get: () => props.tasks.length > 0 && selectedIds.value.length === props.tasks.length,
   set: (val) => {

@@ -40,7 +40,7 @@ export function resolveAppRole(role?: string): AppRole {
 
 /** Rota inicial após login ou clique na marca. */
 export function getHomePath(appRole: AppRole): string {
-  return NAV_BY_ROLE[appRole][0].to
+  return NAV_BY_ROLE[appRole][0]?.to ?? `/${appRole}`
 }
 
 /** Itens do menu lateral para o perfil. */

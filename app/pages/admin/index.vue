@@ -22,11 +22,11 @@ const firstName = computed(() => {
 });
 
 // ─── Estado Real da API ───────────────────────────────────────────────────────
-const projects = useState<any[]>("admin_projects_cache", () => []);
+const projects = ref<any[]>([]);
 const allTasks = useTasksRef();
-const teams = useState<any[]>("admin_teams_cache", () => []);
-const colaboradores = useState<any[]>("admin_colabs_cache", () => []);
-const isDataLoaded = useState<boolean>("admin_dashboard_loaded", () => false);
+const teams = ref<any[]>([]);
+const colaboradores = ref<any[]>([]);
+const isDataLoaded = ref<boolean>(false);
 const isLoading = ref(!isDataLoaded.value);
 
 async function loadData(force = false) {
@@ -126,7 +126,7 @@ const teamPerformance = computed(() => {
     return {
       teamName: team.name,
       value: count,
-      color: palette[idx % palette.length],
+      color: palette[idx % palette.length] ?? "rgba(97, 70, 234, 0.85)",
     };
   });
 });
@@ -144,24 +144,17 @@ const deliveryPerformance = computed(() => {
   const inProgress = workTasks.value.filter(
     (t) => t.status === "em-andamento",
   ).length;
+  const overdue = workTasks.value.filter(
+    (t) => t.status === "atrasado",
+  ).length;
+
   return [
     {
-      label: "Sem 1",
-      concluidas: Math.max(0, done - 3),
-      emAndamento: Math.max(0, inProgress - 1),
-    },
-    {
-      label: "Sem 2",
-      concluidas: Math.max(0, done - 2),
+      label: "Hoje",
+      concluidas: done,
       emAndamento: inProgress,
+      atrasadas: overdue,
     },
-    {
-      label: "Sem 3",
-      concluidas: Math.max(0, done - 1),
-      emAndamento: inProgress,
-    },
-    { label: "Sem 4", concluidas: done, emAndamento: inProgress },
-    { label: "Hoje", concluidas: done, emAndamento: inProgress },
   ];
 });
 
@@ -396,18 +389,20 @@ function exportDashboardCsv() {
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <UButton
-          color="white"
+          color="neutral"
+          variant="ghost"
           icon="i-heroicons-arrow-down-tray"
           label="Exportar"
-          class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
+          class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
           @click="exportDashboardCsv"
         />
         <UPopover :popper="{ placement: 'bottom-end' }">
           <UButton
-            color="white"
+            color="neutral"
+          variant="ghost"
             icon="i-heroicons-calendar-days"
             :label="dateLabel"
-            class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 min-w-32 justify-between"
+            class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer min-w-32 justify-between"
             trailing-icon="i-heroicons-chevron-down-20-solid"
           />
           <template #content>
@@ -518,12 +513,12 @@ function exportDashboardCsv() {
         </UPopover>
         <div class="h-6 w-px bg-slate-200 dark:bg-slate-800" />
         <UButton
-          color="white"
-          variant="solid"
+          color="neutral"
+          variant="ghost"
           icon="i-heroicons-arrow-path"
-          class="text-slate-600 ml-2"
+          class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer ml-2"
           :loading="isLoading"
-          @click="loadData"
+          @click="() => { loadData(true) }"
         >
           Atualizar Dados
         </UButton>
@@ -535,7 +530,7 @@ function exportDashboardCsv() {
       <UCard
         v-for="m in metrics"
         :key="m.id"
-        :ui="{ body: { padding: 'p-3 sm:p-4' } }"
+        :ui="{ body: 'p-3 sm:p-4' }"
       >
         <div class="flex items-center gap-3">
           <div
@@ -796,7 +791,7 @@ function exportDashboardCsv() {
             :key="project.id"
             class="shrink-0 w-52 transition-transform hover:-translate-y-0.5 cursor-pointer"
             style="scroll-snap-align: start"
-            :ui="{ body: { padding: 'p-3' } }"
+            :ui="{ body: 'p-3' }"
             @click="navigateTo(`/admin/projetos/${project.id}`)"
           >
             <div class="flex items-center gap-2.5">

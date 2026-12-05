@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { PriorityKey, Task, Subtask } from '~/types'
-import { addTask } from '~/composables/useTasksData'
+import { fetchTasksFromSupabase } from '~/composables/useTasksData'
 import { ENDPOINTS } from '~/services/endpoints'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -8,11 +8,13 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ created: [] }>()
 
 const auth = useAuth()
+const nuxtApp = useNuxtApp()
+const workspace = useWorkspace()
 const config = useRuntimeConfig()
 const authToken = useCookie<string | null>('auth_token')
 
 const isGestorOrAdmin = computed(() => {
-  const role = (auth.user.value?.app_role || '').toLowerCase()
+  const role = workspace.activeRole.value || ''
   return role === 'gestor' || role === 'admin'
 })
 
@@ -32,18 +34,12 @@ const title = ref('')
 const description = ref('')
 const priority = ref<PriorityKey | ''>('')
 const deadline = ref('')
-const selectedAssignee = ref<string>('1')
-const selectedProject = ref<string>('1')
-const availableAssignees = ref<AssigneeOption[]>([
-  { id: '1', name: 'Costa Neves (Desenvolvedor)', role: 'Colaborador' },
-])
-const availableProjects = ref<ProjectOption[]>([
-  { id: '1', name: 'Nova Praça Central' },
-])
-const selectedTeam = ref<string>('1')
-const availableTeams = ref<ProjectOption[]>([
-  { id: '1', name: 'Obras e Infraestrutura' },
-])
+const selectedAssignee = ref<string>('')
+const selectedProject = ref<string>('')
+const availableAssignees = ref<AssigneeOption[]>([])
+const availableProjects = ref<ProjectOption[]>([])
+const selectedTeam = ref<string>('')
+const availableTeams = ref<ProjectOption[]>([])
 const subtaskInput = ref('')
 const subtasks = ref<string[]>([])
 const notifyUpdates = ref(true)
@@ -72,66 +68,100 @@ const priorityPills: { value: PriorityKey; label: string; dot: string }[] = [
 ]
 
 function getHeaders() {
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+  }
+
+  if (workspace.activeWorkspaceId.value) {
+    headers['X-Workspace-Id'] = workspace.activeWorkspaceId.value
+  }
   if (authToken.value) {
     headers.Authorization = `Bearer ${authToken.value}`
   }
   return headers
 }
 
+let optionsRequestVersion = 0
+const isLoadingOptions = ref(false)
+
 async function loadSupabaseData() {
+  const requestVersion = ++optionsRequestVersion
+  const workspaceId = workspace.activeWorkspaceId.value
+  const sessionVersion = auth.sessionVersion.value
+
+  availableAssignees.value = []
+  availableProjects.value = []
+  availableTeams.value = []
+
+  selectedAssignee.value = ''
+  selectedProject.value = ''
+  selectedTeam.value = ''
+
+  errorMessage.value = null
+
+  if (!workspaceId || !authToken.value) {
+    errorMessage.value = 'Workspace ou sessão não identificados.'
+    return
+  }
+
+  isLoadingOptions.value = true
+
   try {
     const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
     const headers = getHeaders()
 
-    // Busca equipes e membros reais do Supabase
-    const teamsData = await $fetch<any[]>(ENDPOINTS.teams, { baseURL, headers })
-    const membersMap = new Map<string, AssigneeOption>()
+    const [teamsData, projectsData] = await Promise.all([
+      $fetch<any>(ENDPOINTS.teams, { baseURL, headers, retry: 0 }),
+      $fetch<any>('/dashboard/projects', { baseURL, headers, retry: 0 }),
+    ])
 
-    if (Array.isArray(teamsData)) {
-      teamsData.forEach((team) => {
-        if (Array.isArray(team.members)) {
-          team.members.forEach((m: any) => {
-            membersMap.set(String(m.id), {
-              id: String(m.id),
-              name: `${m.name} (${m.role || 'Colaborador'})`,
-              role: m.role || 'Colaborador',
-            })
-          })
-        }
-      })
+    if (
+      requestVersion !== optionsRequestVersion ||
+      workspaceId !== workspace.activeWorkspaceId.value ||
+      sessionVersion !== auth.sessionVersion.value
+    ) return
+
+    const teams = Array.isArray(teamsData) ? teamsData : teamsData?.data
+    const projects = Array.isArray(projectsData) ? projectsData : projectsData?.data
+
+    if (!Array.isArray(teams) || !Array.isArray(projects)) {
+      throw new Error('Resposta inválida da API.')
     }
 
-    const fetchedAssignees = Array.from(membersMap.values())
-    if (fetchedAssignees.length > 0) {
-      availableAssignees.value = fetchedAssignees
-      if (!selectedAssignee.value || !membersMap.has(selectedAssignee.value)) {
-        selectedAssignee.value = fetchedAssignees[0].id
+    const membersMap = new Map<string, AssigneeOption>()
+
+    for (const team of teams) {
+      for (const member of Array.isArray(team.members) ? team.members : []) {
+        membersMap.set(String(member.id), {
+          id: String(member.id),
+          name: `${member.name} (${member.role || 'Colaborador'})`,
+          role: member.role || 'Colaborador',
+        })
       }
     }
 
-    // Busca projetos reais
-    const projectsData = await $fetch<any[]>(ENDPOINTS.dashboard.projects, { baseURL, headers })
-    if (Array.isArray(projectsData) && projectsData.length > 0) {
-      availableProjects.value = projectsData.map((p: any) => ({
-        id: String(p.id),
-        name: p.name,
-      }))
-      selectedProject.value = availableProjects.value[0].id
+    availableAssignees.value = [...membersMap.values()]
+
+    availableProjects.value = projects.map(p => ({
+      id: String(p.id),
+      name: p.name || p.nome,
+    }))
+
+    availableTeams.value = teams.map(t => ({
+      id: String(t.id),
+      name: t.name || t.nome,
+    }))
+
+  } catch (error) {
+    if (requestVersion === optionsRequestVersion) {
+      errorMessage.value = 'Não foi possível carregar os dados do workspace.'
     }
 
-    // Busca equipes reais
-    const fetchedTeams = await $fetch<any>('/teams', { baseURL, headers })
-    const teamsList = Array.isArray(fetchedTeams) ? fetchedTeams : fetchedTeams?.data
-    if (Array.isArray(teamsList) && teamsList.length > 0) {
-      availableTeams.value = teamsList.map((t: any) => ({
-        id: String(t.id),
-        name: t.name || t.nome
-      }))
-      selectedTeam.value = availableTeams.value[0].id
+    console.error('Erro ao carregar opções:', error)
+  } finally {
+    if (requestVersion === optionsRequestVersion) {
+      isLoadingOptions.value = false
     }
-  } catch (e) {
-    console.error('Erro ao buscar dados do Supabase:', e)
   }
 }
 
@@ -173,6 +203,7 @@ function onDragEnter(index: number) {
   if (draggedIndex.value === null || draggedIndex.value === index) return
   const items = [...subtasks.value]
   const draggedItem = items[draggedIndex.value]
+  if (draggedItem === undefined) return
   items.splice(draggedIndex.value, 1)
   items.splice(index, 0, draggedItem)
   subtasks.value = items
@@ -197,6 +228,8 @@ function resetForm() {
 }
 
 function closeModal() {
+  optionsRequestVersion++
+  isLoadingOptions.value = false
   open.value = false
   resetForm()
 }
@@ -208,7 +241,24 @@ function formatDate(dateStr: string): string {
 }
 
 async function createTask() {
-  if (isSubmitting.value) return
+  if (isSubmitting.value || isLoadingOptions.value) return
+
+  const workspaceId = workspace.activeWorkspaceId.value
+  const sessionVersion = auth.sessionVersion.value
+
+  if (!workspaceId || !authToken.value) {
+    errorMessage.value = 'Workspace ou sessão não identificados.'
+    return
+  }
+
+  if (
+    isGestorOrAdmin.value &&
+    !selectedProject.value &&
+    !selectedTeam.value
+  ) {
+    errorMessage.value = 'Selecione um projeto ou uma equipe.'
+    return
+  }
   isSubmitting.value = true
   submitted.value = true
   errorMessage.value = null
@@ -243,6 +293,7 @@ async function createTask() {
     // Chamada à API real do Laravel / Supabase
     const apiResponse = await $fetch<any>(ENDPOINTS.tasks, {
       method: 'POST',
+      retry: 0,
       baseURL,
       headers,
       body: {
@@ -259,8 +310,17 @@ async function createTask() {
     })
 
     // Adiciona a resposta da API no estado local da tela
-    const { fetchTasksFromSupabase } = await import('~/composables/useTasksData')
-    fetchTasksFromSupabase(true)
+    if (
+      workspaceId !== workspace.activeWorkspaceId.value ||
+      sessionVersion !== auth.sessionVersion.value
+    ) return
+
+    await nuxtApp.runWithContext(() => fetchTasksFromSupabase(true))
+
+    if (
+      workspaceId !== workspace.activeWorkspaceId.value ||
+      sessionVersion !== auth.sessionVersion.value
+    ) return
     emit('created')
     closeModal()
   } catch (err: any) {
@@ -276,6 +336,7 @@ async function createTask() {
 <template>
   <UModal
     v-model:open="open"
+    :dismissible="!isSubmitting"
     :ui="{ content: 'max-w-3xl overflow-hidden rounded-2xl' }"
   >
     <template #header>
@@ -341,7 +402,7 @@ async function createTask() {
               placeholder="Ex: Criar protótipo da dashboard"
               class="w-full"
               :class="{ 'ring-1 ring-rose-400 rounded-lg': errors.title }"
-              :disabled="isSubmitting"
+              :disabled="isSubmitting || isLoadingOptions"
             />
             <p v-if="errors.title" class="mt-1 text-xs text-rose-500">Campo obrigatório</p>
           </div>
@@ -356,7 +417,7 @@ async function createTask() {
                 placeholder="Descreva o que precisa ser feito, objetivos e detalhes importantes..."
                 class="w-full"
                 :maxlength="1000"
-                :disabled="isSubmitting"
+                :disabled="isSubmitting || isLoadingOptions"
               />
               <span class="absolute bottom-2 right-3 text-xs text-slate-400">
                 {{ description.length }}/1000
@@ -374,7 +435,7 @@ async function createTask() {
                 v-model="subtaskInput"
                 class="flex-1"
                 placeholder="Adicionar subtarefa"
-                :disabled="isSubmitting"
+                :disabled="isSubmitting || isLoadingOptions"
                 @keydown="onSubtaskKeydown"
               />
               <UButton
@@ -401,10 +462,10 @@ async function createTask() {
                 @dragend="onDragEnd"
               >
                 <UIcon name="i-heroicons-bars-2" class="size-4 text-slate-300 hover:text-slate-500 cursor-grab active:cursor-grabbing shrink-0" />
-                <input 
-                  v-model="subtasks[i]" 
+                <input
+                  v-model="subtasks[i]"
                   type="text"
-                  class="flex-1 bg-transparent text-sm text-slate-700 outline-none border-b border-transparent focus:border-violet-500 hover:border-slate-200 transition-colors dark:text-slate-200" 
+                  class="flex-1 bg-transparent text-sm text-slate-700 outline-none border-b border-transparent focus:border-violet-500 hover:border-slate-200 transition-colors dark:text-slate-200"
                 />
                 <button type="button" class="text-slate-300 hover:text-rose-500 transition-colors shrink-0" @click="removeSubtask(i)">
                   <UIcon name="i-heroicons-x-mark" class="size-3.5" />
@@ -416,7 +477,7 @@ async function createTask() {
 
         <!-- COLUNA DIREITA: Responsável, Prioridade, Prazo, Projeto -->
         <aside class="space-y-5 bg-slate-50/60 p-5 dark:bg-slate-900/40">
-          
+
           <template v-if="isGestorOrAdmin">
             <!-- Projeto (apenas para Gestor/Admin) -->
             <div>
@@ -427,7 +488,7 @@ async function createTask() {
                 <select
                   v-model="selectedProject"
                   class="w-full h-[38px] appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 outline-none transition-colors focus:border-amber-500 focus:ring-1 focus:ring-amber-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  :disabled="isSubmitting"
+                  :disabled="isSubmitting || isLoadingOptions"
                 >
                   <option v-for="proj in availableProjects" :key="proj.id" :value="proj.id">
                     {{ proj.name }}
@@ -446,7 +507,7 @@ async function createTask() {
                 <select
                   v-model="selectedTeam"
                   class="w-full h-[38px] appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 outline-none transition-colors focus:border-amber-500 focus:ring-1 focus:ring-amber-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  :disabled="isSubmitting"
+                  :disabled="isSubmitting || isLoadingOptions"
                 >
                   <option v-for="team in availableTeams" :key="team.id" :value="team.id">
                     {{ team.name }}
@@ -465,7 +526,7 @@ async function createTask() {
                 <select
                   v-model="selectedAssignee"
                   class="w-full h-[38px] appearance-none rounded-lg border border-slate-200 bg-white px-3 pr-8 text-sm text-slate-700 outline-none transition-colors focus:border-amber-500 focus:ring-1 focus:ring-amber-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
-                  :disabled="isSubmitting"
+                  :disabled="isSubmitting || isLoadingOptions"
                 >
                   <option v-for="user in availableAssignees" :key="user.id" :value="user.id">
                     {{ user.name }}
@@ -482,11 +543,11 @@ async function createTask() {
               <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Responsável</label>
               <div class="flex items-center gap-2.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 opacity-75 cursor-not-allowed dark:border-slate-700 dark:bg-slate-900">
                 <UAvatar
-                  :src="auth.user.value?.avatar"
-                  :alt="auth.user.value?.name || 'Você'"
+
+                  :alt="auth.user.value?.nome || 'Você'"
                   size="2xs"
                 />
-                <span class="text-sm text-slate-700 dark:text-slate-200 truncate">{{ auth.user.value?.name || 'Você' }}</span>
+                <span class="text-sm text-slate-700 dark:text-slate-200 truncate">{{ auth.user.value?.nome || 'Você' }}</span>
                 <UIcon name="i-heroicons-lock-closed" class="size-3.5 text-slate-400 ml-auto shrink-0" />
               </div>
             </div>
@@ -506,7 +567,7 @@ async function createTask() {
                 :class="priority === p.value
                   ? (isGestorOrAdmin ? 'border-amber-400 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'border-violet-400 bg-violet-50 text-violet-700 dark:border-violet-600 dark:bg-violet-500/15 dark:text-violet-300')
                   : 'border-slate-200 bg-white text-slate-500 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400'"
-                :disabled="isSubmitting"
+                :disabled="isSubmitting || isLoadingOptions"
                 @click="priority = p.value"
               >
                 {{ p.label }}
@@ -527,7 +588,7 @@ async function createTask() {
               class="w-full"
               :class="{ 'ring-1 ring-rose-400 rounded-lg': errors.deadline || errors.deadlinePast }"
               :min="todayISO"
-              :disabled="isSubmitting"
+              :disabled="isSubmitting || isLoadingOptions"
             />
             <p v-if="errors.deadline" class="mt-1 text-xs text-rose-500">Campo obrigatório</p>
             <p v-else-if="errors.deadlinePast" class="mt-1 text-xs text-rose-500">A data deve ser hoje ou futura</p>
@@ -538,12 +599,12 @@ async function createTask() {
 
     <template #footer>
       <div class="flex w-full justify-end gap-2">
-        <UButton color="neutral" variant="outline" @click="closeModal" :disabled="isSubmitting">Cancelar</UButton>
+        <UButton color="neutral" variant="outline" @click="closeModal" :disabled="isSubmitting || isLoadingOptions">Cancelar</UButton>
         <UButton
           color="primary"
           variant="solid"
           class="bg-orange-500 hover:bg-orange-600 text-white"
-          :disabled="isSubmitting"
+          :disabled="isSubmitting || isLoadingOptions"
           :loading="isSubmitting"
           @click="createTask"
         >
