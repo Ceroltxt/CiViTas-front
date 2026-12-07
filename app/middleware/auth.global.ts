@@ -3,17 +3,17 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const auth = useAuth();
 
   // Rotas públicas que não requerem autenticação
-const isPublicRoute =
-  to.path === "/" ||
-  to.path === "/landing-page" ||
-  to.path === "/login" ||
-  to.path === "/cadastro" ||
-  to.path === "/esqueci-senha" ||
-  to.path === "/reset-password";
+  const isPublicRoute =
+    to.path === "/" ||
+    to.path === "/landing-page" ||
+    to.path === "/login" ||
+    to.path === "/cadastro" ||
+    to.path === "/esqueci-senha" ||
+    to.path === "/reset-password";
 
-if (isPublicRoute) {
-  return;
-}
+  if (isPublicRoute) {
+    return;
+  }
 
   // 1. Se o usuário estiver acessando /login ou /cadastro diretamente, PERMITIR SEMPRE.
   if (isPublicRoute) {
@@ -47,6 +47,14 @@ if (isPublicRoute) {
     .toLowerCase()
     .trim();
 
+  // 4. Se acessar a raiz (/), redireciona para /ponte ou para /login
+  if (to.path === "/") {
+    if (token.value && user) {
+      return navigateTo("/ponte");
+    }
+    return navigateTo("/login");
+  }
+
   // 5. Proteção da área /admin (exclusiva para administradores)
   if (to.path.startsWith("/admin")) {
     if (role !== "admin" && role !== "administrador") {
@@ -69,4 +77,4 @@ if (isPublicRoute) {
       return navigateTo("/login");
     }
   }
-});
+};);
