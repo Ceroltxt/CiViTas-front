@@ -1,17 +1,17 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
-  compatibilityDate: '2025-07-15',
+  compatibilityDate: "2025-07-15",
   devtools: { enabled: false },
 
   ssr: false,
 
-  css: ['~/assets/css/main.css'],
+  css: ["~/assets/css/main.css"],
 
-  modules: ['@nuxt/ui', '@pinia/nuxt', '@nuxt/eslint'],
+  modules: ["@nuxt/ui", "@pinia/nuxt", "@nuxt/eslint"],
 
   // Heroicons como conjunto padrão de ícones do projeto.
   icon: {
-    mode: 'svg',
+    mode: "svg",
     clientBundle: {
       scan: true,
     },
@@ -20,10 +20,10 @@ export default defineNuxtConfig({
   // @nuxt/fonts é registrado automaticamente pelo Nuxt UI.
   fonts: {
     families: [
-      { name: 'Inter', provider: 'google' },
-      { name: 'Poppins', provider: 'google' },
+      { name: "Inter", provider: "google" },
+      { name: "Poppins", provider: "google" },
       // Fonte arredondada usada na marca "Civitas" (igual à referência).
-      { name: 'Fredoka', provider: 'google', weights: [500, 600, 700] },
+      { name: "Fredoka", provider: "google", weights: [500, 600, 700] },
     ],
   },
 
@@ -48,6 +48,18 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    preset: 'vercel',
+    preset: "vercel",
   },
-})
+
+  app: {
+    head: {
+      link: [
+        {
+          rel: "icon",
+          type: "image/x-icon",
+          href: "/civitasFavicon.ico",
+        },
+      ],
+    },
+  },
+});
