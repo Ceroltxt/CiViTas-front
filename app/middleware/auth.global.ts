@@ -5,7 +5,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // Rotas públicas que não requerem autenticação
   const isPublicRoute =
     to.path === "/" ||
-    to.path === "/landing-page" ||
     to.path === "/login" ||
     to.path === "/cadastro" ||
     to.path === "/esqueci-senha" ||
@@ -77,4 +76,4 @@ export default defineNuxtRouteMiddleware(async (to) => {
       return navigateTo("/login");
     }
   }
-};);
+});
