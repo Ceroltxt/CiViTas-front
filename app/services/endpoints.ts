@@ -37,6 +37,8 @@ export const ENDPOINTS = {
   tasksExport: '/tasks/export',
   tasksImportPreview: '/tasks/import/preview',
   tasksImportConfirm: '/tasks/import/confirm',
+  projectsImportPreview: '/projects/import/preview',
+  projectsImportConfirm: '/projects/import/confirm',
   boardTasks: '/board/tasks',
   timeline: '/board/timeline',
 
