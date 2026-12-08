@@ -21,6 +21,8 @@ export const ENDPOINTS = {
   currentProject: '/me/current-project',
   navigation: '/navigation',
   notifications: '/notifications',
+  notificationsUnreadCount: '/notifications/unread-count',
+  notificationsReadAll: '/notifications/read-all',
 
   // Dashboard
   dashboardMetrics: '/dashboard/metrics',

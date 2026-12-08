@@ -6,6 +6,7 @@
  */
 import { ENDPOINTS } from './endpoints'
 import { useApi } from './http'
+import { useNotificationApi } from './notifications'
 import {
   agendaItemSchema,
   auditLogsSchema,
@@ -14,7 +15,6 @@ import {
   currentProjectSchema,
   dashboardMetricSchema,
   navigationSchema,
-  notificationsSchema,
   projectProgressSchema,
   rankingEntrySchema,
   tasksSchema,
@@ -32,7 +32,6 @@ import {
   mockCurrentUser,
   mockDashboardMetrics,
   mockNavigation,
-  mockNotifications,
   mockProjects,
   mockRanking,
   mockTasks,
@@ -66,8 +65,9 @@ export function fetchNavigation() {
   })
 }
 
-export function fetchNotifications() {
-  return useApi().get(ENDPOINTS.notifications, notificationsSchema, () => mockNotifications)
+export async function fetchNotifications() {
+  const response = await useNotificationApi().fetchPage()
+  return response.data
 }
 
 export function fetchTasks() {

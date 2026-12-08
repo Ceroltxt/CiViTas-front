@@ -39,11 +39,14 @@ async function fetchTeams() {
     const baseURL =
       (config.public.apiBase as string) || "http://localhost:8080/api";
     const token = getAuthToken();
-    const headers: Record<string, string> = { Accept: "application/json" };
+    const headers: Record<string, string> = {
+      Accept: "application/json",
+      ...getWorkspaceHeaders(),
+    };
     if (token) {
       headers.Authorization = `Bearer ${token}`;
     }
-    const t = await $fetch<any[]>("/teams", { baseURL, headers });
+    const t = await $fetch<any[]>("/teams", { baseURL, headers, retry: 0 });
     if (Array.isArray(t)) {
       teamsData.value = t;
     }

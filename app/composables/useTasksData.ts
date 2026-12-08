@@ -9,7 +9,7 @@ export type PersonalTaskStatus = typeof PERSONAL_STATUSES[number]
 const MONTHS_SHORT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 
 export function isTaskOverdue(task: Task, referenceDate = new Date()): boolean {
-  if (task.status === 'concluido' || !task.dueDate) return false
+  if (task.status === 'concluido' || task.status === 'fechada' || !task.dueDate) return false
   const [dayText, monthText] = task.dueDate.trim().split(/\s+/)
   const month = MONTHS_SHORT.findIndex((item) => item.toLowerCase() === monthText?.slice(0, 3).toLowerCase())
   const day = Number(dayText)
@@ -25,6 +25,10 @@ export function isPersonalTaskOverdue(task: Task, referenceDate = new Date()): b
 }
 
 function normalizePersonalTask(task: Task): Task {
+  if (task.status === 'fechada') {
+    return { ...task, personal: true }
+  }
+
   const status = PERSONAL_STATUSES.includes(task.status as PersonalTaskStatus)
     ? task.status
     : 'a-fazer'

@@ -12,6 +12,10 @@ const isLoadingProjects = useProjectsLoading()
 onMounted(() => fetchUserProjectsFromSupabase())
 
 const tasks = useTasksRef()
+
+onMounted(() => {
+  void fetchTasksFromSupabase()
+})
 const search = ref('')
 const selectedStatus = ref<'todos' | ProjectStatus>('todos')
 

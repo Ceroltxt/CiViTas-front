@@ -21,7 +21,8 @@ const {
   fetchMembers,
   fetchInvites,
   sendInvite,
-  revokeInvite
+  revokeInvite,
+  removeMember
 } = useWorkspaceInvites()
 
 const members = ref<WorkspaceMember[]>([])
@@ -34,6 +35,9 @@ const search = ref('')
 const roleFilter = ref<WorkspaceRole | 'all'>('all')
 const inviteOpen = ref(false)
 const cancelOpen = ref(false)
+const removeOpen = ref(false)
+const selectedMember = ref<WorkspaceMember | null>(null)
+const removeError = ref('')
 const selectedInvite = ref<WorkspaceInvite | null>(null)
 const email = ref('')
 const role = ref<WorkspaceRole>('colaborador')
@@ -104,7 +108,8 @@ const memberColumns: TableColumn<WorkspaceMember>[] = [
   { accessorKey: 'id', header: 'ID' },
   { accessorKey: 'nome', header: 'Nome' },
   { accessorKey: 'email', header: 'E-mail' },
-  { accessorKey: 'role', header: 'Perfil de acesso' }
+  { accessorKey: 'role', header: 'Perfil de acesso' },
+  { id: 'action', header: 'Ações' }
 ]
 
 const inviteColumns: TableColumn<WorkspaceInvite>[] = [
@@ -267,6 +272,60 @@ async function confirmCancel() {
   }
 }
 
+function isCurrentMember(member: WorkspaceMember) {
+  return String(member.id) === String(auth.user.value?.matricula)
+}
+
+function openRemove(member: WorkspaceMember) {
+  if (!auth.user.value || isCurrentMember(member)) return
+
+  if (saving.value || loading.value || activeRole.value !== 'admin') return
+
+  selectedMember.value = member
+  removeError.value = ''
+  removeOpen.value = true
+}
+
+async function confirmRemove() {
+  const member = selectedMember.value
+
+  if (!member || saving.value || activeRole.value !== 'admin') return
+
+  const version = generation
+  saving.value = true
+  removeError.value = ''
+
+  try {
+    await removeMember(member.id)
+
+    if (!contextValid(version)) return
+
+    removeOpen.value = false
+    selectedMember.value = null
+
+    toast.add({
+      title: 'Acesso removido',
+      description: 'O membro não possui mais acesso a este workspace.',
+      color: 'success'
+    })
+
+    await loadData()
+  } catch (error) {
+    if (contextValid(version)) {
+      const err = error as {
+        data?: { message?: string }
+      }
+
+      removeError.value = err.data?.message || errorMessage(
+        error,
+        'Não foi possível remover o acesso.'
+      )
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
 function formatDate(value: string) {
   const date = new Date(value)
 
@@ -281,6 +340,9 @@ watch(
     inviteOpen.value = false
     cancelOpen.value = false
     selectedInvite.value = null
+    removeOpen.value = false
+    selectedMember.value = null
+    removeError.value = ''
     formError.value = ''
     void loadData()
   },
@@ -378,6 +440,19 @@ onBeforeUnmount(() => {
           <UBadge color="neutral" variant="soft">
             {{ roleLabels[row.original.role] }}
           </UBadge>
+        </template>
+
+        <template #action-cell="{ row }">
+          <UButton
+            v-if="auth.user.value && !isCurrentMember(row.original)"
+            color="error"
+            variant="ghost"
+            size="sm"
+            icon="i-heroicons-trash"
+            label="Remover"
+            :disabled="saving || loading"
+            @click="openRemove(row.original)"
+          />
         </template>
 
         <template #empty>
@@ -498,6 +573,54 @@ onBeforeUnmount(() => {
             />
           </div>
         </form>
+      </template>
+    </UModal>
+
+    <UModal
+      v-model:open="removeOpen"
+      title="Remover acesso"
+      :dismissible="!saving"
+    >
+      <template #body>
+        <div class="space-y-4">
+          <p class="text-sm">
+            Deseja remover o acesso de
+            <strong>
+              {{ selectedMember?.nome }} {{ selectedMember?.sobrenome }}
+            </strong>
+            a este workspace?
+          </p>
+
+          <p class="text-sm text-slate-500 dark:text-slate-400">
+            A pessoa perderá o acesso ao workspace.
+            Sua conta, seus pontos e seu histórico serão preservados.
+          </p>
+
+          <UAlert
+            v-if="removeError"
+            color="error"
+            variant="soft"
+            :title="removeError"
+          />
+
+          <div class="flex justify-end gap-2">
+            <UButton
+              color="neutral"
+              variant="ghost"
+              label="Voltar"
+              :disabled="saving"
+              @click="() => { removeOpen = false }"
+            />
+
+            <UButton
+              color="error"
+              label="Remover acesso"
+              :loading="saving"
+              :disabled="saving"
+              @click="confirmRemove"
+            />
+          </div>
+        </div>
       </template>
     </UModal>
 

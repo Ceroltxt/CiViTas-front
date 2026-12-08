@@ -44,6 +44,13 @@ const PRIORITY_META: Record<PriorityKey, BadgeMeta> = {
 }
 
 const STATUS_META: Record<StatusKey, BadgeMeta> = {
+  'fechada': {
+    label: 'Fechada',
+    classes: 'text-slate-700 bg-slate-100 border border-slate-300 dark:text-slate-200 dark:bg-slate-800 dark:border-slate-600',
+    text: 'text-slate-700 dark:text-slate-200',
+    dot: 'bg-slate-500',
+    border: 'border-slate-500',
+  },
   'a-fazer': {
     label: 'A fazer',
     classes: 'text-blue-600 bg-blue-50 border border-blue-200 dark:bg-blue-900/40 dark:border-blue-700',

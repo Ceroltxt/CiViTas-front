@@ -1,4 +1,6 @@
 import { ENDPOINTS } from '~/services/endpoints'
+import { useNotificationApi } from '~/services/notifications'
+import type { NotificationItem } from '~/types'
 
 export interface DashboardMetricItem {
   id: 'atribuidas' | 'andamento' | 'atraso' | 'produtividade' | string
@@ -27,6 +29,7 @@ import { getAuthToken } from '~/composables/useTasksData'
 export function useDashboardApi() {
   const workspaceId = useActiveWorkspaceId()
   const config = useRuntimeConfig()
+  const notificationApi = useNotificationApi()
 
   function getHeaders() {
     const headers: Record<string, string> = { Accept: 'application/json' }
@@ -84,18 +87,9 @@ export function useDashboardApi() {
     }
   }
 
-  async function fetchNotifications(): Promise<any[]> {
-    try {
-      const baseURL = (config.public.apiBase as string) || 'http://localhost:8080/api'
-      const data = await $fetch<any[]>(ENDPOINTS.notifications, {
-        baseURL,
-        headers: getHeaders(),
-      })
-      return Array.isArray(data) ? data : []
-    } catch (e) {
-      console.error('Erro ao buscar notificacoes do Supabase:', e)
-      return []
-    }
+  async function fetchNotifications(): Promise<NotificationItem[]> {
+    const response = await notificationApi.fetchPage()
+    return response.data
   }
 
   return {

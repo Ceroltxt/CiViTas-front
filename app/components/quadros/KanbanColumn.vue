@@ -16,6 +16,7 @@ const isColaborador = computed(() => currentUser.role === 'Colaborador')
 
 /** Fundo da área atrás dos cartões (não dos cards em si). */
 const COLUMN_TRACK: Record<StatusKey, string> = {
+  fechada: 'bg-slate-100/70 dark:bg-slate-950/25',
   'a-fazer': 'bg-blue-100/70 dark:bg-blue-950/25',
   'em-andamento': 'bg-amber-100/70 dark:bg-amber-950/25',
   'em-revisao': 'bg-violet-100/70 dark:bg-violet-950/25',
@@ -30,7 +31,7 @@ const COLUMN_TRACK: Record<StatusKey, string> = {
 const trackClass = computed(() => COLUMN_TRACK[props.status] || 'bg-slate-100/70 dark:bg-slate-950/25')
 
 function handleDrop(e: DragEvent) {
-  if (!props.interactive) return
+  if (!props.interactive || props.status === 'fechada') return
   e.preventDefault()
   const taskId = e.dataTransfer?.getData('text/plain')
   emit('drop', props.status, taskId || undefined)

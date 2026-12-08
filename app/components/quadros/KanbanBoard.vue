@@ -21,25 +21,42 @@ const defaultTasks = useBoardData()
 const boardTasks = computed(() => props.tasks ?? defaultTasks)
 
 const activeColumns = computed<StatusKey[]>(() => {
-  if (props.columns && props.columns.length > 0) return props.columns.filter(status => status !== 'validar')
-  if (props.allStatuses) {
-    return ['a-fazer', 'em-andamento', 'em-revisao', 'atrasado', 'concluido', 'pausado', 'cancelado']
+  const columns: StatusKey[] =
+    props.columns && props.columns.length > 0
+      ? props.columns.filter(status => status !== 'validar' && status !== 'fechada')
+      : props.allStatuses
+        ? ['a-fazer', 'em-andamento', 'em-revisao', 'atrasado', 'concluido', 'pausado', 'cancelado']
+        : ['a-fazer', 'em-andamento', 'em-revisao', 'atrasado', 'concluido']
+
+  if (boardTasks.value.some(task => task.status === 'fechada')) {
+    columns.push('fechada')
   }
-  return ['a-fazer', 'em-andamento', 'em-revisao', 'atrasado', 'concluido']
+
+  return columns
 })
 
 const grouped = computed(() => groupByStatus(boardTasks.value))
 const draggedTaskId = ref<string | null>(null)
 
 function onDragStart(taskId: string) {
+  draggedTaskId.value = null
   if (!props.interactive) return
+
+  const task = boardTasks.value.find(
+    item => String(item.id) === String(taskId)
+  )
+
+  if (!task || task.status === 'fechada') return
+
   draggedTaskId.value = taskId
 }
 
 function onDrop(status: StatusKey, taskId?: string) {
   const targetId = taskId || draggedTaskId.value
-  if (props.interactive && targetId && boardTasks.value.some(
-    task => String(task.id) === String(targetId) && task.status !== status
+  if (props.interactive && status !== 'fechada' && targetId && boardTasks.value.some(
+    task => String(task.id) === String(targetId)
+      && task.status !== 'fechada'
+      && task.status !== status
   )) {
     emit('move', targetId, status)
   }
@@ -54,7 +71,7 @@ function onDrop(status: StatusKey, taskId?: string) {
       :key="status"
       :status="status"
       :tasks="grouped[status] ?? []"
-      :interactive="interactive"
+      :interactive="interactive && status !== 'fechada'"
       @drag-start="onDragStart"
       @drop="onDrop"
       @edit="emit('edit', $event)"

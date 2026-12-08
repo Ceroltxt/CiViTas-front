@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { brandGradient } from "~/utils/tw";
 import type { Task } from "~/types";
+import { fetchUserProjectsFromSupabase } from '~/composables/useUserProjects';
 
 const emit = defineEmits<{ openMenu: [] }>();
 
@@ -45,7 +46,153 @@ function openTaskFromSearch(task: Task) {
   navigateTo(`/${appRole.value}/tarefa/${task.id}`);
 }
 
-const { items: notifications, unreadCount } = useNotifications();
+const {
+  items: notifications,
+  unreadCount,
+  hasMore: hasMoreNotifications,
+  isLoading: notificationsLoading,
+  isUpdating: notificationsUpdating,
+  error: notificationsError,
+  load: loadNotifications,
+  refreshUnreadCount: refreshNotificationCount,
+  clear: clearNotifications,
+  markAsRead: readNotification,
+  markAllAsRead: readAllNotifications,
+} = useNotifications();
+
+const notificationsOpen = ref(false);
+const notificationWorkspaceId = useActiveWorkspaceId();
+const notificationSessionVersion = useState<number>(
+  'auth_session_version',
+  () => 0,
+);
+const notificationToken = useCookie<string | null>('auth_token');
+
+const notificationContext = computed(() =>
+  notificationToken.value && notificationWorkspaceId.value
+    ? `${notificationSessionVersion.value}:${notificationWorkspaceId.value}`
+    : '',
+);
+
+const NOTIFICATION_POLL_INTERVAL = 30_000;
+
+let notificationTimer: ReturnType<typeof setInterval> | undefined;
+let notificationMounted = false;
+
+const pendingNotificationLoad = ref(false);
+
+async function flushNotificationLoad() {
+  if (
+    !pendingNotificationLoad.value ||
+    !notificationMounted ||
+    !notificationsOpen.value ||
+    !notificationContext.value ||
+    notificationsLoading.value ||
+    notificationsUpdating.value
+  ) {
+    return;
+  }
+
+  pendingNotificationLoad.value = false;
+
+  await loadNotifications();
+}
+
+async function pollNotifications() {
+  if (
+    !notificationMounted ||
+    !notificationContext.value ||
+    document.visibilityState !== 'visible' ||
+    notificationsLoading.value ||
+    notificationsUpdating.value ||
+    pendingNotificationLoad.value
+  ) {
+    return;
+  }
+
+  await Promise.all([
+    refreshNotificationCount(),
+    fetchUserProjectsFromSupabase(true),
+  ]);
+}
+
+function stopNotificationPolling() {
+  if (notificationTimer !== undefined) {
+    clearInterval(notificationTimer);
+    notificationTimer = undefined;
+  }
+}
+
+function startNotificationPolling() {
+  stopNotificationPolling();
+
+  if (!notificationMounted || !notificationContext.value) {
+    return;
+  }
+
+  notificationTimer = setInterval(() => {
+    void pollNotifications();
+  }, NOTIFICATION_POLL_INTERVAL);
+}
+
+function handleNotificationVisibility() {
+  if (document.visibilityState === 'visible') {
+    startNotificationPolling();
+    void pollNotifications();
+  } else {
+    stopNotificationPolling();
+  }
+}
+
+watch(notificationsOpen, (open) => {
+  pendingNotificationLoad.value = open;
+
+  if (open) {
+    void flushNotificationLoad();
+  }
+});
+
+watch(
+  [notificationsLoading, notificationsUpdating],
+  () => {
+    void flushNotificationLoad();
+  },
+);
+
+watch(notificationContext, () => {
+  pendingNotificationLoad.value = false;
+  notificationsOpen.value = false;
+  clearNotifications();
+  stopNotificationPolling();
+
+  if (notificationMounted && notificationContext.value) {
+    handleNotificationVisibility();
+  }
+}, { flush: 'sync' });
+
+onMounted(() => {
+  notificationMounted = true;
+
+  document.addEventListener(
+    'visibilitychange',
+    handleNotificationVisibility,
+  );
+
+  handleNotificationVisibility();
+});
+
+onBeforeUnmount(() => {
+  notificationMounted = false;
+  pendingNotificationLoad.value = false;
+  stopNotificationPolling();
+
+  document.removeEventListener(
+    'visibilitychange',
+    handleNotificationVisibility,
+  );
+
+  clearNotifications();
+});
 const helpOpen = ref(false);
 
 const isDark = computed(() => colorMode.value === 'dark')
@@ -275,19 +422,23 @@ const createOptions = computed(() => {
         @click="toggleTheme"
       />
 
-      <UPopover :ui="{ content: 'w-[22rem] max-w-[calc(100vw-2rem)]' }">
+      <UPopover
+        v-model:open="notificationsOpen"
+        :ui="{ content: 'w-[22rem] max-w-[calc(100vw-2rem)]' }"
+      >
         <div class="relative">
           <UButton
             color="neutral"
             variant="ghost"
             icon="i-heroicons-bell"
             aria-label="Notificações"
+
           />
           <span
             v-if="unreadCount > 0"
             class="pointer-events-none absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-500 px-1 text-[11px] font-semibold leading-none text-white ring-2 ring-white dark:ring-slate-900"
           >
-            {{ unreadCount }}
+            {{ unreadCount > 99 ? '99+' : unreadCount }}
           </span>
         </div>
 
@@ -310,7 +461,39 @@ const createOptions = computed(() => {
             </header>
 
             <div class="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-3">
-              <InicioNotificationsCard :items="notifications" />
+              <div class="mb-2 flex flex-wrap items-center justify-end gap-2">
+  <button
+    type="button"
+    class="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800"
+    :disabled="notificationsLoading || notificationsUpdating"
+    @click="loadNotifications()"
+  >
+    <UIcon name="i-heroicons-arrow-path" class="size-4" />
+    Atualizar
+  </button>
+
+  <button
+    v-if="unreadCount > 0"
+    type="button"
+    class="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-violet-600 hover:bg-violet-50 disabled:opacity-50 dark:text-violet-300 dark:hover:bg-violet-950/30"
+    :disabled="notificationsLoading || notificationsUpdating"
+    @click="readAllNotifications()"
+  >
+    Marcar todas como lidas
+  </button>
+</div>
+
+<InicioNotificationsCard
+  :items="notifications"
+  :loading="notificationsLoading"
+  :updating="notificationsUpdating"
+  :error="notificationsError"
+  :has-more="hasMoreNotifications"
+  interactive
+  @read="readNotification"
+  @load-more="loadNotifications(true)"
+  @retry="loadNotifications()"
+/>
             </div>
           </div>
         </template>

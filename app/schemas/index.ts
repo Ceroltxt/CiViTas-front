@@ -66,6 +66,7 @@ export const statusSchema = v.enum(
   'concluido',
   'pausado',
   'cancelado',
+  'fechada',
 )
 
 export const projectDetailSchema = v.object({
@@ -232,7 +233,48 @@ export const notificationSchema = v.object({
   description: v.string(),
   time: v.string(),
   unread: v.optional(v.boolean()),
+  type: v.optional(v.string()),
+  readAt: v.optional(v.string()),
+  createdAt: v.optional(v.string()),
 }) satisfies Schema<NotificationItem>
+
+export const realNotificationSchema = v.object({
+  id: v.string(),
+  icon: v.string(),
+  iconColor: v.string(),
+  title: v.string(),
+  description: v.string(),
+  time: v.string(),
+  unread: v.boolean(),
+  type: v.string(),
+  readAt: v.optional(v.string()),
+  createdAt: v.optional(v.string()),
+})
+
+export const notificationPageSchema = v.object({
+  data: v.array(realNotificationSchema),
+  meta: v.object({
+    current_page: v.number(),
+    last_page: v.number(),
+    per_page: v.number(),
+    total: v.number(),
+    unread_count: v.number(),
+  }),
+})
+
+export const notificationUnreadSchema = v.object({
+  unread_count: v.number(),
+})
+
+export const notificationReadSchema = v.object({
+  data: realNotificationSchema,
+  unread_count: v.number(),
+})
+
+export const notificationReadAllSchema = v.object({
+  updated: v.number(),
+  unread_count: v.number(),
+})
 
 export const auditLogSchema = v.object({
   id: v.string(),

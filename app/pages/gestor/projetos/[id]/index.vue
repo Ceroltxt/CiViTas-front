@@ -6,6 +6,10 @@ definePageMeta({ sidebarWidget: 'project' })
 const route = useRoute()
 const project = computed(() => useUserProjects().find(item => item.id === route.params.id))
 const tasks = useTasksRef()
+
+onMounted(() => {
+  void fetchTasksFromSupabase()
+})
 const activeView = ref<'lista' | 'kanban' | 'gantt' | 'calendario'>('lista')
 const search = ref('')
 const statuses = ref<StatusKey[]>([])

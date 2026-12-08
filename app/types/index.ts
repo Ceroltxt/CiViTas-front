@@ -49,6 +49,7 @@ export type StatusKey =
   | 'concluido'
   | 'pausado'
   | 'cancelado'
+  | 'fechada'
 
 export interface Subtask {
   id: string
@@ -240,6 +241,34 @@ export interface NotificationItem {
   description: string
   time: string
   unread?: boolean
+  type?: string
+  readAt?: string
+  createdAt?: string
+}
+
+export interface NotificationPage {
+  data: NotificationItem[]
+  meta: {
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+    unread_count: number
+  }
+}
+
+export interface NotificationUnreadResponse {
+  unread_count: number
+}
+
+export interface NotificationReadResponse {
+  data: NotificationItem
+  unread_count: number
+}
+
+export interface NotificationReadAllResponse {
+  updated: number
+  unread_count: number
 }
 
 export interface AuditLog {

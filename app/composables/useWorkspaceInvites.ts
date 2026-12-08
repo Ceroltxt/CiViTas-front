@@ -127,6 +127,14 @@ export function useWorkspaceInvites() {
     )
   }
 
+  function removeMember(id: number) {
+    return request<{ message: string }>(
+      `/workspace/members/${id}`,
+      'DELETE',
+      true
+    )
+  }
+
   function fetchInvites() {
     return request<WorkspaceInvite[]>(
       '/invites',
@@ -177,6 +185,7 @@ export function useWorkspaceInvites() {
 
   return {
     fetchMembers,
+    removeMember,
     fetchInvites,
     fetchReceivedInvites,
     sendInvite,

@@ -20,8 +20,12 @@ function openTask() {
   }
 }
 
+const canDrag = computed(() =>
+  props.interactive !== false && props.task.status !== 'fechada'
+)
+
 function onDragStart(e: DragEvent) {
-  if (props.interactive === false) {
+  if (!canDrag.value) {
     e.preventDefault()
     return
   }
@@ -40,8 +44,8 @@ const assignee = computed(() => props.task.personal ? currentUser : props.task.a
 <template>
   <article
     class="rounded-xl border border-slate-200 bg-white p-3 shadow-sm transition-all hover:shadow-md dark:border-slate-800 dark:bg-slate-900 hover:border-violet-300 dark:hover:border-violet-700"
-    :class="interactive !== false ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'"
-    :draggable="interactive !== false"
+    :class="canDrag ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'"
+    :draggable="canDrag"
     @click="openTask"
     @dragstart="onDragStart"
   >
