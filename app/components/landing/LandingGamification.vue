@@ -9,7 +9,7 @@ import { landingGamification } from "~/data/landing";
         <!-- Texto -->
         <div>
           <span
-            class="text-xs font-bold uppercase tracking-[0.2em] text-violet-600 dark:text-violet-400"
+            class="text-xs font-bold uppercase tracking-[0.2em] text-violet-500 dark:text-violet-300"
           >
             Engajamento e motivação
           </span>
@@ -18,7 +18,7 @@ import { landingGamification } from "~/data/landing";
             class="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl dark:text-white"
           >
             Transforme resultados em
-            <span class="text-violet-600 dark:text-violet-400">
+            <span class="text-violet-500 dark:text-violet-300">
               conquistas.
             </span>
           </h2>
@@ -34,8 +34,9 @@ import { landingGamification } from "~/data/landing";
           <div class="mt-8 flex flex-wrap gap-3">
             <UButton
               to="/login"
+              color="secondary"
               size="lg"
-              class="rounded-xl bg-violet-600 px-6 font-semibold text-slate-100 hover:bg-violet-700"
+              class="rounded-xl font-semibold"
             >
               Acessar plataforma
               <UIcon name="i-heroicons-arrow-right" class="ml-1" />

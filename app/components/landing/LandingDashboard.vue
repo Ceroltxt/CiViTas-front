@@ -45,7 +45,7 @@
       <!-- Texto -->
       <div class="order-1 md:order-2">
         <span
-          class="text-xs font-bold uppercase tracking-[0.2em] text-violet-600 dark:text-violet-400"
+          class="text-xs font-bold uppercase tracking-[0.2em] text-violet-500 dark:text-violet-300"
         >
           Acompanhe seus resultados
         </span>
@@ -54,7 +54,7 @@
           class="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl dark:text-white"
         >
           Seus dados de forma
-          <span class="text-violet-600 dark:text-violet-400">
+          <span class="text-violet-500 dark:text-violet-300">
             clara e inteligente.
           </span>
         </h2>
