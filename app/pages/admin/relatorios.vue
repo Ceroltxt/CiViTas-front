@@ -9,6 +9,8 @@ definePageMeta({ sidebarWidget: "project" });
 
 const { downloadCsv } = useApi();
 
+const csvModalOpen = ref(false);
+
 const dataInicial = ref("");
 const dataFinal = ref("");
 const exportando = ref(false);
@@ -238,6 +240,46 @@ async function exportLogs() {
           @click="exportLogs"
         />
 
+        <!-- Modal de importação e exportação CSV -->
+        <UModal
+          v-model:open="csvModalOpen"
+          :ui="{ content: 'sm:max-w-3xl' }"
+        >
+          <UButton
+            color="neutral"
+            variant="outline"
+            icon="i-heroicons-document-arrow-up"
+            aria-label="Abrir importação e exportação CSV"
+            title="Importação e exportação CSV"
+            class="border border-slate-200 text-slate-700 shadow-sm transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:border-slate-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
+          />
+
+          <template #content>
+            <div class="max-h-[85vh] overflow-y-auto p-5 sm:p-6">
+              <div class="mb-5 flex items-center justify-between gap-3">
+                <div>
+                  <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">
+                    Importação e exportação CSV
+                  </h2>
+                  <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    Gerencie os dados de projetos e tarefas por arquivos CSV.
+                  </p>
+                </div>
+
+                <UButton
+                  color="neutral"
+                  variant="ghost"
+                  icon="i-heroicons-x-mark"
+                  aria-label="Fechar janela"
+                  @click="csvModalOpen = false"
+                />
+              </div>
+
+              <RelatoriosCsvActions />
+            </div>
+          </template>
+        </UModal>
+
         <div class="h-6 w-px bg-slate-200 dark:bg-slate-800" />
 
         <span class="text-sm text-slate-500 font-medium">Itens:</span>
@@ -297,8 +339,6 @@ async function exportLogs() {
     >
       Não foi possível carregar os registros de auditoria.
     </p>
-
-    <RelatoriosCsvActions />
 
     <UiSectionCard class="p-0">
       <!-- Filtros -->
