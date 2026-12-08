@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ThemeImage from "./theme-image.vue";
 const activeTab = ref("Projetos");
 const tabs = ["Projetos", "Eventos", "Cursos", "Campanhas"];
 </script>
@@ -77,11 +78,11 @@ const tabs = ["Projetos", "Eventos", "Cursos", "Campanhas"];
             <UIcon name="i-lucide-maximize-2" class="text-transparent" />
           </div>
 
-          <img
-            src="/inicio-adm.png"
-            alt="Painel administrativo da plataforma Civitas"
-            class="block h-auto w-full object-cover"
-          >
+          <ThemeImage
+            light="/inicio-admV2-light.png"
+            dark="/inicio-admV2-dark.png"
+            alt="Dashboard do CiViTas"
+          />
         </div>
 
         <p class="mt-5 text-center text-xs text-slate-400">
