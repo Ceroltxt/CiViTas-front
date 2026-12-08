@@ -1,3 +1,7 @@
+<script setup lang="ts">
+import ThemeImage from "./theme-image.vue";
+</script>
+
 <template>
   <section
     id="dashboards"
@@ -15,11 +19,11 @@
         <div
           class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-white/10 dark:bg-slate-800"
         >
-          <img
-            src="/inicio-adm.png"
-            alt="Dashboard interativo da Civitas"
-            class="h-auto w-full object-cover"
-          >
+          <ThemeImage
+            light="/inicio-admV2-light.png"
+            dark="/inicio-admV2-dark.png"
+            alt="Dashboard do CiViTas"
+          />
         </div>
 
         <div

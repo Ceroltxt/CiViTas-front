@@ -331,7 +331,7 @@ function styleForRole(roleRaw: string) {
       badgeClass: 'text-[#f43f5e]',
       borderClass: 'border-[#fecaca]',
       roleDescClass: 'text-[#ef4444]',
-      btnClass: 'bg-[#dc2626] hover:bg-[#b91c1c] text-white border-transparent shadow-sm',
+      btnClass: 'bg-white hover:bg-red-100 text-white border-transparent shadow-sm',
       desc: null as string | null,
       perms: [
         { label: 'Gerenciar usuários e permissões', icon: 'i-lucide-users' },
