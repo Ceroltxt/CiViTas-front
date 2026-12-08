@@ -2,14 +2,16 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const auth = useAuth()
   const workspace = useWorkspace()
 
-  const publicRoutes = [
-    '/login',
-    '/cadastro',
-    '/forgot-password',
-    '/reset-password',
-  ]
+const isPublicRoute =
+  to.path === "/" ||
+  to.path === "/login" ||
+  to.path === "/cadastro" ||
+  to.path === "/esqueci-senha" ||
+  to.path === "/reset-password";
 
-  if (publicRoutes.includes(to.path)) return
+if (isPublicRoute) {
+  return;
+}
 
   if (!auth.token.value) {
     auth.clearSession()
