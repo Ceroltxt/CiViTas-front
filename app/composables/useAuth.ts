@@ -10,6 +10,7 @@ export interface AuthFuncionario {
   nome: string
   sobrenome?: string
   email: string
+  avatar?: string | null
   email_verified?: boolean
   pontos_totais?: number
   app_role?: 'admin' | 'gestor' | 'colaborador' | string

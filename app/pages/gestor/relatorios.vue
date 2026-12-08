@@ -8,7 +8,8 @@ import type { AuditLogQuery } from '~/services'
 
 definePageMeta({ sidebarWidget: 'none' })
 
-const { downloadCsv } = useApi()
+const api = useApi()
+const { downloadCsv } = api
 
 const csvModalOpen = ref(false)
 
@@ -20,7 +21,7 @@ const selectedProjeto = ref('todos')
 const selectedEquipe = ref('todas')
 const selectedGestor = ref('todos')
 const selectedTarefa = ref('todas')
-const selectedPeriodo = ref('')
+const selectedPeriodo = ref('__all__')
 
 const logs = ref<AuditLog[]>([])
 const projetos = ref<AuditLogFilterOption[]>([])
@@ -53,7 +54,7 @@ const tarefaItems = computed(() => [
 ])
 
 const periodoItems = [
-  { label: 'Todos', value: '' },
+  { label: 'Todos', value: '__all__' },
   { label: 'Últimos 7 dias', value: '7' },
   { label: 'Últimos 30 dias', value: '30' },
 ]
@@ -85,7 +86,7 @@ function buildQuery(): AuditLogQuery {
     query.task_id = selectedTarefa.value
   }
 
-  if (selectedPeriodo.value) {
+  if (selectedPeriodo.value !== '__all__') {
     const endDate = new Date()
     const startDate = new Date()
     startDate.setDate(startDate.getDate() - Number(selectedPeriodo.value) + 1)
@@ -98,7 +99,7 @@ function buildQuery(): AuditLogQuery {
 }
 
 async function loadFilters() {
-  const options = await useAuditLogFilters()
+  const options = await useAuditLogFilters(api)
 
   projetos.value = options.projects
   equipes.value = options.teams
@@ -111,7 +112,7 @@ async function loadLogs() {
   erro.value = ''
 
   try {
-    logs.value = await useAuditLogs(buildQuery(), 100)
+    logs.value = await useAuditLogs(buildQuery(), 100, api)
   } catch (error) {
     console.error('Erro ao carregar registros de auditoria:', error)
     logs.value = []
@@ -266,7 +267,7 @@ onMounted(async () => {
                   variant="ghost"
                   icon="i-heroicons-x-mark"
                   aria-label="Fechar janela"
-                  @click="csvModalOpen = false"
+                  @click="() => { csvModalOpen = false }"
                 />
               </div>
 
@@ -312,41 +313,37 @@ onMounted(async () => {
       <div class="grid grid-cols-2 gap-4 p-5 md:grid-cols-3 lg:grid-cols-5 border-b border-slate-100 dark:border-slate-800">
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Projetos</label>
-          <USelect
+          <RelatoriosFilterSearch
             v-model="selectedProjeto"
             :items="projetoItems"
-            trailing-icon="i-heroicons-chevron-down"
-            class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            placeholder="Buscar projeto..."
           />
         </div>
 
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Equipes</label>
-          <USelect
+          <RelatoriosFilterSearch
             v-model="selectedEquipe"
             :items="equipeItems"
-            trailing-icon="i-heroicons-chevron-down"
-            class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            placeholder="Buscar equipe..."
           />
         </div>
 
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Gestores</label>
-          <USelect
+          <RelatoriosFilterSearch
             v-model="selectedGestor"
             :items="gestorItems"
-            trailing-icon="i-heroicons-chevron-down"
-            class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            placeholder="Buscar gestor..."
           />
         </div>
 
         <div>
           <label class="mb-1.5 block text-sm font-semibold text-slate-500 dark:text-slate-400">Tarefas</label>
-          <USelect
+          <RelatoriosFilterSearch
             v-model="selectedTarefa"
             :items="tarefaItems"
-            trailing-icon="i-heroicons-chevron-down"
-            class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            placeholder="Buscar tarefa..."
           />
         </div>
 

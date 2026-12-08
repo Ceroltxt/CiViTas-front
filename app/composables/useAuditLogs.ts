@@ -1,3 +1,4 @@
+import { useApi } from '~/services/http'
 import {
   fetchAuditLogFilters,
   fetchAuditLogs,
@@ -12,13 +13,14 @@ import {
 export function useAuditLogs(
   filters: AuditLogQuery = {},
   count = 100,
+  api = useApi(),
 ) {
-  return fetchAuditLogs(filters, count)
+  return fetchAuditLogs(filters, count, api)
 }
 
 /**
  * Busca as opções disponíveis para os filtros do relatório.
  */
-export function useAuditLogFilters() {
-  return fetchAuditLogFilters()
+export function useAuditLogFilters(api = useApi()) {
+  return fetchAuditLogFilters(api)
 }

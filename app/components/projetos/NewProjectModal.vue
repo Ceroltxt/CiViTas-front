@@ -204,12 +204,12 @@ async function handleCreateProject() {
 
           <div>
             <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Data Início</label>
-            <UInput v-model="startDate" type="date" class="w-full" :disabled="isSubmitting" />
+            <UInput v-model="startDate" type="date" class="w-full" :ui="{ base: 'h-9' }" :disabled="isSubmitting" />
           </div>
 
           <div>
-            <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Previsão Término (opcional)</label>
-            <UInput v-model="endDate" type="date" class="w-full" :disabled="isSubmitting" />
+            <label class="mb-1.5 block text-sm font-semibold text-slate-700 dark:text-slate-200">Previsão Término</label>
+            <UInput v-model="endDate" type="date" class="w-full" :ui="{ base: 'h-9' }" :disabled="isSubmitting" />
           </div>
         </div>
       </div>

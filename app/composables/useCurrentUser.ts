@@ -33,7 +33,7 @@ export function useCurrentUser(): UserSummary {
     },
 
     get avatar() {
-      return ''
+      return auth.user.value?.avatar ?? ''
     },
   })
 }

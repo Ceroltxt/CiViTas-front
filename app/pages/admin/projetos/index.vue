@@ -417,10 +417,11 @@ function cancelMoving() {
         />
         <UButton
           color="neutral"
-          variant="ghost"
-          icon="i-heroicons-plus-circle"
+          variant="soft"
+          size="md"
+          icon="i-heroicons-plus"
           label="Criar novo projeto"
-          class="border-0 shadow-none ring-0 bg-transparent font-medium text-slate-700 transition-colors hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:bg-violet-950/30 dark:hover:text-violet-200 cursor-pointer"
+          class="rounded-lg px-3 py-2 font-medium bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/10 dark:text-violet-300 dark:hover:bg-violet-500/20 transition-colors cursor-pointer"
           @click="() => { newProjectOpen = true }"
         />
         <div
@@ -657,7 +658,7 @@ function cancelMoving() {
           </button>
           <button
             type="button"
-            class="border border-transparent shadow-sm text-slate-700 transition-colors hover:border-orange-200  hover:bg-orange-50 hover:text-orange-700 dark:text-slate-200 dark:hover:border-orange-800 dark:hover:bg-orange-950/30 dark:hover:text-orange-200 font-semibold flex items-center gap-1.5 px-4 py-2 rounded-lg"
+            class="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-semibold text-slate-600  hover:border-orange-500  transition-colors hover:text-orange-500 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-slate-800/70 cursor-pointer"
             @click.stop="openProject(project.id)"
           >
             <UIcon name="i-heroicons-list-bullet" class="size-4" />

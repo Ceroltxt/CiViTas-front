@@ -7,7 +7,8 @@ import type { AuditLogQuery } from "~/services";
 
 definePageMeta({ sidebarWidget: "project" });
 
-const { downloadCsv } = useApi();
+const api = useApi()
+const { downloadCsv } = api;
 
 const csvModalOpen = ref(false);
 
@@ -21,16 +22,15 @@ const currentPage = ref(1);
 const view = ref<"list" | "grid">("list");
 
 const selectedProjeto = ref("");
-const searchProjeto = ref("");
-const dropdownProjetoOpen = ref(false);
-const selectedEquipe = ref("");
-const selectedGestor = ref("");
-const selectedTarefa = ref("");
+const selectedEquipe = ref("__all__");
+const selectedGestor = ref("__all__");
+const selectedTarefa = ref("__all__");
 
 const { data: filterOptions } = await useAsyncData(
   "admin-audit-log-filters",
-  () => useAuditLogFilters(),
+  () => useAuditLogFilters(api),
   {
+    lazy: true,
     default: () => ({
       projects: [],
       teams: [],
@@ -44,9 +44,9 @@ const filtros = computed<AuditLogQuery>(() => ({
   start_date: dataInicial.value || undefined,
   end_date: dataFinal.value || undefined,
   project_id: selectedProjeto.value || undefined,
-  team_id: selectedEquipe.value || undefined,
-  manager_id: selectedGestor.value || undefined,
-  task_id: selectedTarefa.value || undefined,
+  team_id: selectedEquipe.value === "__all__" ? undefined : selectedEquipe.value,
+  manager_id: selectedGestor.value === "__all__" ? undefined : selectedGestor.value,
+  task_id: selectedTarefa.value === "__all__" ? undefined : selectedTarefa.value,
 }));
 
 const {
@@ -55,8 +55,9 @@ const {
   error: erroConsulta,
 } = await useAsyncData(
   "admin-audit-logs",
-  () => useAuditLogs(filtros.value),
+  () => useAuditLogs(filtros.value, 100, api),
   {
+    lazy: true,
     watch: [filtros],
     default: () => [],
   },
@@ -73,7 +74,7 @@ const projetoItems = computed(() => [
 ]);
 
 const equipeItems = computed(() => [
-  { label: "Todas", value: "" },
+  { label: "Todas", value: "__all__" },
   ...filterOptions.value.teams.map((item) => ({
     label: item.name,
     value: item.id,
@@ -81,7 +82,7 @@ const equipeItems = computed(() => [
 ]);
 
 const gestorItems = computed(() => [
-  { label: "Todos", value: "" },
+  { label: "Todos", value: "__all__" },
   ...filterOptions.value.managers.map((item) => ({
     label: item.name,
     value: item.id,
@@ -89,28 +90,14 @@ const gestorItems = computed(() => [
 ]);
 
 const tarefaItems = computed(() => [
-  { label: "Todas", value: "" },
+  { label: "Todas", value: "__all__" },
   ...filterOptions.value.tasks.map((item) => ({
     label: item.name,
     value: item.id,
   })),
 ]);
 
-const projetosFiltrados = computed(() => {
-  const busca = searchProjeto.value.toLowerCase();
 
-  return filterOptions.value.projects.filter((projeto) =>
-    projeto.name.toLowerCase().includes(busca),
-  );
-});
-
-const projetoSelecionado = computed(() => {
-  return (
-    filterOptions.value.projects.find(
-      (projeto) => projeto.id === selectedProjeto.value,
-    )?.name ?? ""
-  );
-});
 
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(logs.value.length / Number(perPage.value))),
@@ -138,11 +125,6 @@ watch(perPage, () => {
   currentPage.value = 1;
 });
 
-function selecionarProjeto(id: string, nome = "") {
-  selectedProjeto.value = id;
-  searchProjeto.value = nome;
-  dropdownProjetoOpen.value = false;
-}
 
 function actionClass(action: string) {
   const value = action.toLowerCase();
@@ -271,7 +253,7 @@ async function exportLogs() {
                   variant="ghost"
                   icon="i-heroicons-x-mark"
                   aria-label="Fechar janela"
-                  @click="csvModalOpen = false"
+                  @click="() => { csvModalOpen = false }"
                 />
               </div>
 
@@ -353,67 +335,11 @@ async function exportLogs() {
             Projetos
           </label>
 
-          <div class="relative w-full">
-            <UInput
-              :model-value="
-                dropdownProjetoOpen
-                  ? searchProjeto
-                  : projetoSelecionado
-              "
-              placeholder="Buscar projeto..."
-              icon="i-heroicons-magnifying-glass"
-              class="w-full"
-              @focus="
-                searchProjeto = projetoSelecionado;
-                dropdownProjetoOpen = true;
-              "
-              @update:model-value="
-                (value: string) => {
-                  searchProjeto = value;
-                  dropdownProjetoOpen = true;
-                }
-              "
-            />
-
-            <div
-              v-if="dropdownProjetoOpen"
-              class="absolute z-50 mt-1 w-full overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900"
-            >
-              <ul class="max-h-60 overflow-y-auto py-1">
-                <li>
-                  <button
-                    type="button"
-                    class="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors"
-                    @click="selecionarProjeto('')"
-                  >
-                    Todos
-                  </button>
-                </li>
-
-                <li
-                  v-for="projeto in projetosFiltrados"
-                  :key="projeto.id"
-                >
-                  <button
-                    type="button"
-                    class="w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors"
-                    @click="
-                      selecionarProjeto(projeto.id, projeto.name)
-                    "
-                  >
-                    {{ projeto.name }}
-                  </button>
-                </li>
-
-                <li
-                  v-if="projetosFiltrados.length === 0"
-                  class="px-3 py-3 text-sm text-slate-400 text-center"
-                >
-                  Nenhum projeto encontrado
-                </li>
-              </ul>
-            </div>
-          </div>
+          <RelatoriosFilterSearch
+            v-model="selectedProjeto"
+            :items="projetoItems"
+            placeholder="Buscar projeto..."
+          />
         </div>
 
         <!-- Equipes -->
@@ -424,11 +350,10 @@ async function exportLogs() {
             Equipes
           </label>
 
-          <USelect
+          <RelatoriosFilterSearch
             v-model="selectedEquipe"
             :items="equipeItems"
-            trailing-icon="i-heroicons-chevron-down"
-            class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            placeholder="Buscar equipe..."
           />
         </div>
 
@@ -440,11 +365,10 @@ async function exportLogs() {
             Gestores
           </label>
 
-          <USelect
+          <RelatoriosFilterSearch
             v-model="selectedGestor"
             :items="gestorItems"
-            trailing-icon="i-heroicons-chevron-down"
-            class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            placeholder="Buscar gestor..."
           />
         </div>
 
@@ -456,11 +380,10 @@ async function exportLogs() {
             Tarefas
           </label>
 
-          <USelect
+          <RelatoriosFilterSearch
             v-model="selectedTarefa"
             :items="tarefaItems"
-            trailing-icon="i-heroicons-chevron-down"
-            class="w-full text-slate-600 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800"
+            placeholder="Buscar tarefa..."
           />
         </div>
 

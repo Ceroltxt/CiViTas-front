@@ -92,6 +92,7 @@ export function fetchCalendarEvents() {
 export function fetchAuditLogs(
   filters: AuditLogQuery = {},
   count = 100,
+  api = useApi(),
 ) {
   const query = Object.fromEntries(
     Object.entries({
@@ -100,7 +101,7 @@ export function fetchAuditLogs(
     }).filter(([, value]) => value !== undefined && value !== ''),
   )
 
-  return useApi().get(ENDPOINTS.auditLogs, auditLogsSchema, () => [], {
+  return api.get(ENDPOINTS.auditLogs, auditLogsSchema, () => [], {
     query,
   })
 }
@@ -108,8 +109,8 @@ export function fetchAuditLogs(
 /**
  * Busca as opções disponíveis para os filtros de auditoria.
  */
-export function fetchAuditLogFilters() {
-  return useApi().get(
+export function fetchAuditLogFilters(api = useApi()) {
+  return api.get(
     ENDPOINTS.auditLogsFilters,
     auditLogFilterOptionsSchema,
     (): AuditLogFilterOptions => ({
@@ -121,11 +122,12 @@ export function fetchAuditLogFilters() {
   )
 }
 
-export function fetchRanking() {
-  return useApi().get(
+export function fetchRanking(month?: string, api = useApi()) {
+  return api.get(
     ENDPOINTS.ranking,
     v.array(rankingEntrySchema),
     () => mockRanking,
+    { query: month ? { month } : undefined },
   )
 }
 

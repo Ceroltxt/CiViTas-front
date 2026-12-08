@@ -1,14 +1,41 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { fetchRanking } from '~/services'
+import { useApi } from '~/services/http'
 import { useCurrentUser } from '~/composables/useCurrentUser'
 import type { RankingEntry } from '~/types'
 
 const auth = useAuth()
 const workspace = useWorkspace()
+const api = useApi()
+
+const now = new Date()
+
+const monthFormatter = new Intl.DateTimeFormat('pt-BR', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+const monthOptions = Array.from({ length: 3 }, (_, index) => {
+  const date = new Date(Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth() - index,
+    1,
+  ))
+
+  const label = monthFormatter.format(date)
+
+  return {
+    label: label.charAt(0).toUpperCase() + label.slice(1),
+    value: date.toISOString().slice(0, 7),
+  }
+})
+
+const selectedMonth = ref(now.toISOString().slice(0, 7))
 
 const rankingKey = computed(() =>
-  `ranking:${auth.user.value?.matricula}:${workspace.activeWorkspaceId.value}:${auth.sessionVersion.value}`,
+  `ranking:${auth.user.value?.matricula}:${workspace.activeWorkspaceId.value}:${auth.sessionVersion.value}:${selectedMonth.value}`,
 )
 
 // Busca o ranking mensal no backend.
@@ -19,7 +46,7 @@ const {
   refresh,
 } = await useAsyncData(
   rankingKey,
-  () => fetchRanking(),
+  () => fetchRanking(selectedMonth.value, api),
 )
 
 const leaderboard = computed<RankingEntry[]>(() => rankingData.value ?? [])
@@ -50,7 +77,7 @@ const showMyRankAtBottom = computed(() =>
 )
 
 // O backend disponibiliza somente o ranking mensal.
-const activeFilter = 'Mensal'
+const activeFilter = computed(() => monthOptions.find(option => option.value === selectedMonth.value)?.label ?? 'Mensal')
 
 type EvolutionDirection = 'up' | 'down' | 'same'
 
@@ -92,11 +119,28 @@ function getRankBarWidth(entry: RankingEntry) {
     <div class="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
       <!-- Filtro de período -->
       <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-3 dark:border-slate-800">
-        <span class="text-xs font-medium text-slate-500">Período</span>
 
-        <span class="rounded-lg bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-600 dark:bg-orange-500/10 dark:text-orange-300">
-          Mensal
-        </span>
+        <USelect
+          v-model="selectedMonth"
+          :items="monthOptions"
+          :disabled="pending"
+          icon="i-heroicons-calendar-days"
+          color="primary"
+          variant="soft"
+          size="lg"
+          aria-label="Selecionar mes do ranking"
+          class="w-auto min-w-64 max-w-full rounded-xl font-medium"
+          :ui="{
+            base: 'bg-violet-50 text-violet-700 hover:bg-violet-100 dark:bg-violet-500/10 dark:text-violet-300 dark:hover:bg-violet-500/20',
+            leadingIcon: 'text-violet-500 dark:text-violet-400',
+            trailingIcon: 'text-violet-500 dark:text-violet-400'
+          }"
+        >
+          <template #default>
+            <span class="font-semibold">Per&iacute;odo:</span>
+            <span>{{ activeFilter }}</span>
+          </template>
+        </USelect>
       </div>
 
       <!-- Carregamento -->
@@ -135,50 +179,95 @@ function getRankBarWidth(entry: RankingEntry) {
       </div>
 
       <!-- Top 3 com pedestais -->
-      <div v-else class="flex items-end justify-center gap-4 px-5 pb-0 pt-8 sm:gap-8">
-        <!-- 2º -->
-        <div v-if="top3[1]" class="flex w-28 flex-col items-center sm:w-32">
-          <div class="relative">
-            <UAvatar :src="top3[1].user.avatar" :alt="top3[1].user.name" size="xl" class="ring-3 ring-slate-300" />
-            <span class="absolute -right-1 -top-1 grid size-6 place-items-center rounded-full bg-slate-400 text-xs font-black text-white shadow">2</span>
+      <div v-else class="px-3 pb-5 pt-8 sm:px-8">
+        <div class="mx-auto flex max-w-xl items-end justify-center gap-2 sm:gap-5">
+
+          <!-- 2nd -->
+          <div v-if="top3[1]" class="flex min-w-0 flex-1 flex-col items-center sm:max-w-40">
+            <div class="relative mb-3">
+              <UAvatar
+                :src="top3[1].user.avatar"
+                :alt="top3[1].user.name"
+                size="xl"
+                class="ring-2 ring-slate-400 ring-offset-4 ring-offset-white dark:ring-offset-slate-900"
+              />
+              <span class="absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full bg-slate-600 text-xs font-bold text-white">
+                {{ top3[1].position }}
+              </span>
+            </div>
+            <p class="mt-2 w-full truncate text-center text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {{ top3[1].user.name }}
+            </p>
+            <span class="mt-2 rounded-full bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {{ top3[1].stars }} pontos
+            </span>
+            <div class="mt-4 flex h-24 w-full flex-col items-center justify-center rounded-xl border border-slate-300 bg-slate-50 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800/60 dark:hover:bg-slate-800">
+              <span class="text-3xl font-bold text-slate-600 dark:text-slate-300">{{ top3[1].position }}&ordm;</span>
+              <span class="mt-1 text-[10px] font-semibold uppercase tracking-widest text-slate-500 dark:text-slate-400">
+                {{ top3[1].position === 1 ? 'Ouro' : 'Prata' }}
+              </span>
+            </div>
           </div>
-          <p class="mt-2 truncate text-center text-sm font-bold text-slate-700 dark:text-slate-200 w-full">{{ top3[1].user.name }}</p>
-          <p class="flex items-center gap-1 text-sm font-bold text-orange-500">
-            <UIcon name="i-heroicons-star-solid" class="size-3.5" />{{ top3[1].stars }} pontos
-          </p>
-          <div class="mt-3 flex h-20 w-full items-end justify-center rounded-t-2xl bg-slate-200/60 dark:bg-slate-700/40">
-            <span class="mb-3 text-3xl">🥈</span>
+
+          <!-- 1st -->
+          <div v-if="top3[0]" class="flex min-w-0 flex-1 flex-col items-center sm:max-w-44">
+
+            <div class="relative mb-3">
+              <UAvatar
+                :src="top3[0].user.avatar"
+                :alt="top3[0].user.name"
+                size="3xl"
+                class="ring-2 ring-amber-400 ring-offset-4 ring-offset-white dark:ring-offset-slate-900"
+              />
+              <span class="absolute -bottom-2 left-1/2 grid size-7 -translate-x-1/2 place-items-center rounded-full bg-amber-600 text-xs font-bold text-white">
+                {{ top3[0].position }}
+              </span>
+            </div>
+            <p class="mt-2 w-full truncate text-center text-sm font-bold text-slate-800 dark:text-slate-100 sm:text-base">
+              {{ top3[0].user.name }}
+            </p>
+            <span class="mt-2 rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+              {{ top3[0].stars }} pontos
+            </span>
+            <div class="mt-4 flex h-36 w-full flex-col items-center justify-center rounded-xl border border-amber-300 bg-amber-50 transition-colors hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-500/10 dark:hover:bg-amber-500/15">
+              <span class="text-4xl font-bold text-amber-700 dark:text-amber-300">{{ top3[0].position }}&ordm;</span>
+              <span class="mt-2 text-[10px] font-semibold uppercase tracking-widest text-amber-700 dark:text-amber-400">
+                Ouro
+              </span>
+            </div>
           </div>
+
+          <!-- 3rd -->
+          <div v-if="top3[2]" class="flex min-w-0 flex-1 flex-col items-center sm:max-w-40">
+            <div class="relative mb-3">
+              <UAvatar
+                :src="top3[2].user.avatar"
+                :alt="top3[2].user.name"
+                size="xl"
+                class="ring-2 ring-orange-400 ring-offset-4 ring-offset-white dark:ring-offset-slate-900"
+              />
+              <span class="absolute -bottom-2 left-1/2 grid size-6 -translate-x-1/2 place-items-center rounded-full bg-orange-800 text-xs font-bold text-white">
+                {{ top3[2].position }}
+              </span>
+            </div>
+            <p class="mt-2 w-full truncate text-center text-sm font-semibold text-slate-700 dark:text-slate-200">
+              {{ top3[2].user.name }}
+            </p>
+            <span class="mt-2 rounded-full bg-orange-100 px-2 py-1 text-xs font-semibold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300">
+              {{ top3[2].stars }} pontos
+            </span>
+            <div class="mt-4 flex h-20 w-full flex-col items-center justify-center rounded-xl border border-orange-300 bg-orange-50 transition-colors hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-500/10 dark:hover:bg-orange-500/15">
+              <span class="text-3xl font-bold text-orange-800 dark:text-orange-300">{{ top3[2].position }}&ordm;</span>
+              <span class="mt-1 text-[10px] font-semibold uppercase tracking-widest text-orange-700 dark:text-orange-400">
+                {{ top3[2].position === 1 ? 'Ouro' : top3[2].position === 2 ? 'Prata' : 'Bronze' }}
+              </span>
+            </div>
+          </div>
+
         </div>
 
-        <!-- 1º -->
-        <div v-if="top3[0]" class="flex w-28 flex-col items-center sm:w-36">
-          <div class="relative">
-            <UAvatar :src="top3[0].user.avatar" :alt="top3[0].user.name" size="3xl" class="ring-4 ring-orange-300 dark:ring-orange-700" />
-            <span class="absolute -right-1 -top-1 grid size-7 place-items-center rounded-full bg-orange-500 text-xs font-black text-white shadow">1</span>
-          </div>
-          <p class="mt-2 truncate text-center text-base font-bold text-slate-800 dark:text-slate-100 w-full">{{ top3[0].user.name }}</p>
-          <p class="flex items-center gap-1 text-sm font-bold text-orange-500">
-            <UIcon name="i-heroicons-star-solid" class="size-3.5" />{{ top3[0].stars }} pontos
-          </p>
-          <div class="mt-3 flex h-28 w-full items-end justify-center rounded-t-2xl bg-orange-100/70 dark:bg-orange-900/20">
-            <span class="mb-3 text-4xl">🥇</span>
-          </div>
-        </div>
-
-        <!-- 3º -->
-        <div v-if="top3[2]" class="flex w-28 flex-col items-center sm:w-32">
-          <div class="relative">
-            <UAvatar :src="top3[2].user.avatar" :alt="top3[2].user.name" size="xl" class="ring-3 ring-orange-300/60" />
-            <span class="absolute -right-1 -top-1 grid size-6 place-items-center rounded-full bg-orange-700 text-xs font-black text-white shadow">3</span>
-          </div>
-          <p class="mt-2 truncate text-center text-sm font-bold text-slate-700 dark:text-slate-200 w-full">{{ top3[2].user.name }}</p>
-          <p class="flex items-center gap-1 text-sm font-bold text-orange-500">
-            <UIcon name="i-heroicons-star-solid" class="size-3.5" />{{ top3[2].stars }} pontos
-          </p>
-          <div class="mt-3 flex h-16 w-full items-end justify-center rounded-t-2xl bg-orange-100/40 dark:bg-orange-900/10">
-            <span class="mb-3 text-3xl">🥉</span>
-          </div>
+        <div class="mt-5 flex items-center justify-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+          Destaques de {{ activeFilter }}
         </div>
       </div>
     </div>
@@ -203,7 +292,19 @@ function getRankBarWidth(entry: RankingEntry) {
             :class="String(entry.user.id) === currentUserId ? 'bg-orange-50/40 dark:bg-orange-500/5' : 'hover:bg-slate-50/50 dark:hover:bg-slate-800/30'"
           >
             <!-- Posição -->
-            <span class="w-14 text-base font-black" :class="entry.position <= 3 ? 'text-orange-500' : 'text-slate-400'">{{ entry.position }}</span>
+            <div class="w-14 shrink-0">
+              <span
+                class="inline-flex min-w-8 items-center justify-center rounded-lg px-2 py-1.5 text-sm font-bold"
+                :class="{
+                  'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300': entry.position === 1,
+                  'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200': entry.position === 2,
+                  'bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300': entry.position === 3,
+                  'bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300': entry.position > 3,
+                }"
+              >
+                {{ entry.position }}&ordm;
+              </span>
+            </div>
 
             <!-- Avatar + Nome + Barra -->
             <div class="flex flex-1 items-center gap-3 min-w-0 pr-4">
@@ -214,7 +315,7 @@ function getRankBarWidth(entry: RankingEntry) {
                   <span v-if="String(entry.user.id) === currentUserId" class="shrink-0 rounded bg-orange-100 px-1.5 py-0.5 text-[10px] font-bold text-orange-600 dark:bg-orange-500/10 dark:text-orange-300">Você</span>
                 </div>
                 <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                  <div class="h-full rounded-full bg-orange-400 transition-all" :style="{ width: getRankBarWidth(entry) }" />
+                  <div class="h-full rounded-full transition-all duration-300" :class="entry.position === 1 ? 'bg-amber-500' : entry.position === 2 ? 'bg-slate-400' : entry.position === 3 ? 'bg-orange-500' : 'bg-violet-500'" :style="{ width: getRankBarWidth(entry) }" />
                 </div>
               </div>
             </div>

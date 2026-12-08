@@ -48,6 +48,20 @@ const roleLabels: Record<WorkspaceRole, string> = {
   colaborador: 'Colaborador'
 }
 
+const roleClasses: Record<WorkspaceRole, string> = {
+  admin: 'bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300',
+  gestor: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
+  colaborador: 'bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300'
+}
+
+function getRoleClass(value: string): string {
+  if (value === 'admin' || value === 'gestor' || value === 'colaborador') {
+    return roleClasses[value]
+  }
+
+  return 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+}
+
 const statusLabels: Record<InviteStatus, string> = {
   pending: 'Pendente',
   accepted: 'Aceito',
@@ -402,7 +416,7 @@ onBeforeUnmount(() => {
           type="button"
           class="shrink-0 rounded-lg px-3 py-2 text-xs font-semibold transition-colors"
           :class="roleFilter === filter.value
-            ? 'bg-orange-50 text-orange-600 dark:bg-orange-500/10 dark:text-orange-300'
+            ? getRoleClass(filter.value)
             : 'text-slate-500 hover:bg-slate-50 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'"
           @click="roleFilter = filter.value"
         >
@@ -433,13 +447,26 @@ onBeforeUnmount(() => {
         class="w-full"
       >
         <template #nome-cell="{ row }">
-          {{ row.original.nome }} {{ row.original.sobrenome }}
+          <div class="flex items-center gap-3">
+            <UAvatar
+              :src="row.original.avatar || undefined"
+              :alt="[row.original.nome, row.original.sobrenome].filter(Boolean).join(' ')"
+              size="md"
+              class="shrink-0"
+            />
+            <span>
+              {{ row.original.nome }} {{ row.original.sobrenome }}
+            </span>
+          </div>
         </template>
 
         <template #role-cell="{ row }">
-          <UBadge color="neutral" variant="soft">
+          <span
+            class="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-semibold"
+            :class="getRoleClass(row.original.role)"
+          >
             {{ roleLabels[row.original.role] }}
-          </UBadge>
+          </span>
         </template>
 
         <template #action-cell="{ row }">
@@ -482,7 +509,12 @@ onBeforeUnmount(() => {
         class="w-full"
       >
         <template #role-cell="{ row }">
-          {{ roleLabels[row.original.role] }}
+          <span
+            class="inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-semibold"
+            :class="getRoleClass(row.original.role)"
+          >
+            {{ roleLabels[row.original.role] }}
+          </span>
         </template>
 
         <template #status-cell="{ row }">

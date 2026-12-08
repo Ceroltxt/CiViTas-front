@@ -4,9 +4,38 @@ import { ref, computed, watch, onMounted } from "vue";
 definePageMeta({ sidebarWidget: "project" });
 
 const user = useCurrentUser();
-const name = ref("Costa Neves");
-const email = ref("gestor@civitas.com");
-const role = ref("Gestor");
+const auth = useAuth();
+const {
+  isUpdatingAvatar,
+  avatarError,
+  avatarSuccess,
+  uploadAvatar,
+  removeAvatar,
+} = useProfileAvatar();
+
+const avatarInput = ref<HTMLInputElement | null>(null);
+
+async function handleAvatarChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+
+  if (file) {
+    await uploadAvatar(file);
+  }
+}
+const name = computed(() => user.name);
+const {
+  firstName,
+  lastName,
+  profileError,
+  profileSuccess,
+  isSavingProfile,
+  hasNameChanges,
+  saveProfileName,
+} = useProfileName();
+const email = computed(() => auth.user.value?.email ?? '');
+const role = computed(() => user.role);
 
 const notifications = ref(true);
 const weeklyDigest = ref(false);
@@ -16,9 +45,9 @@ const fontSize = useCookie("civitas-font-size", {
   default: () => "100%"
 });
 
-const highContrast = useCookie("civitas-high-contrast", {
-  default: () => false,
-});
+const highContrast = inject<Ref<boolean>>("civitas-high-contrast")!;
+const underlineText = inject<Ref<boolean>>("civitas-underline-text")!;
+const highlightBorders = inject<Ref<boolean>>("civitas-highlight-borders")!;
 
 watch(
   fontSize,
@@ -30,29 +59,17 @@ watch(
   { immediate: true },
 );
 
-// Aplicar alto contraste globalmente
-watch(
-  highContrast,
-  (value) => {
-    if (import.meta.client) {
-      document.documentElement.classList.toggle("high-contrast", value);
-    }
-  },
-  { immediate: true },
-);
+
 
 const isDark = computed({
   get: () => colorMode.value === "dark",
   set: (value) => (colorMode.preference = value ? "dark" : "light"),
 });
 
-function saveChanges() {
-  alert("Alterações salvas com sucesso!");
+async function saveChanges() {
+  await saveProfileName();
 }
 
-function changePassword() {
-  alert("Funcionalidade de alterar senha em breve!");
-}
 </script>
 
 <template>
@@ -77,6 +94,8 @@ function changePassword() {
         icon="i-heroicons-check-badge"
         label="Salvar Alterações"
         class="border border-transparent shadow-sm text-slate-700 transition-colors hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 dark:text-slate-200 dark:hover:border-orange-800 dark:hover:bg-orange-950/30 dark:hover:text-orange-200 font-semibold flex items-center gap-1.5 px-4 py-2 rounded-lg"
+        :loading="isSavingProfile"
+        :disabled="isSavingProfile || !hasNameChanges"
         @click="saveChanges"
       />
     </div>
@@ -87,42 +106,114 @@ function changePassword() {
         <div class="flex items-center gap-4">
           <UAvatar :src="user.avatar" :alt="name" size="xl" class="size-16" />
           <div class="space-y-1">
-            <UButton
-              color="secondary"
-              variant="outline"
-              icon="i-heroicons-camera"
-              label="Alterar foto"
-              class="border border-transparent shadow-sm font-medium text-violet-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
-            />
+            <div class="flex flex-wrap items-center gap-2">
+              <UButton
+                color="secondary"
+                variant="outline"
+                icon="i-heroicons-camera"
+                label="Alterar foto"
+                :loading="isUpdatingAvatar"
+                :disabled="isUpdatingAvatar"
+                @click="avatarInput?.click()"
+                class="border border-transparent shadow-sm font-medium text-violet-700 transition-colors hover:border-violet-200 hover:bg-violet-50 hover:text-violet-700 dark:text-slate-200 dark:hover:border-violet-800 dark:hover:bg-violet-950/30 dark:hover:text-violet-200"
+              />
+              <input
+                ref="avatarInput"
+                type="file"
+                accept="image/jpeg,image/png,image/gif"
+                class="hidden"
+                @change="handleAvatarChange"
+              />
+
+              <UButton
+                v-if="user.avatar"
+                color="error"
+                variant="outline"
+                icon="i-heroicons-trash"
+                label="Remover foto"
+                :disabled="isUpdatingAvatar"
+                @click="removeAvatar()"
+              />
+            </div>
+
+            <p
+              v-if="avatarError"
+              role="alert"
+              class="text-sm text-red-600 dark:text-red-400"
+            >
+              {{ avatarError }}
+            </p>
+
+            <p
+              v-if="avatarSuccess"
+              role="status"
+              class="text-sm text-green-600 dark:text-green-400"
+            >
+              {{ avatarSuccess }}
+            </p>
             <p class="text-xs text-slate-400">
               JPG, GIF ou PNG. Máximo de 2MB.
             </p>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="space-y-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <UFormField label="Nome" required class="min-w-0">
             <UInput
-              disabled
-              v-model="name"
+              v-model="firstName"
+              :maxlength="100"
+              :disabled="isSavingProfile"
               icon="i-heroicons-user"
+              autocomplete="given-name"
               class="w-full bg-white dark:bg-slate-900"
             />
+          </UFormField>
+
+          <UFormField label="E-mail" class="min-w-0">
             <UInput
               disabled
-              v-model="role"
-              icon="i-heroicons-briefcase"
-              class="w-full bg-white dark:bg-slate-900"
-            />
-          </div>
-          <div class="space-y-4">
-            <UInput
-              disabled
-              v-model="email"
+              type="email"
+              :model-value="email"
               icon="i-heroicons-envelope"
               class="w-full bg-white dark:bg-slate-900"
             />
-          </div>
+          </UFormField>
+
+          <UFormField label="Sobrenome" class="min-w-0">
+            <UInput
+              v-model="lastName"
+              :maxlength="100"
+              :disabled="isSavingProfile"
+              icon="i-heroicons-user"
+              autocomplete="family-name"
+              class="w-full bg-white dark:bg-slate-900"
+            />
+          </UFormField>
+
+          <UFormField label="Cargo" class="min-w-0">
+            <UInput
+              disabled
+              :model-value="role"
+              icon="i-heroicons-briefcase"
+              class="w-full bg-white dark:bg-slate-900"
+            />
+          </UFormField>
+
+          <p
+            v-if="profileError"
+            role="alert"
+            class="text-sm text-red-600 dark:text-red-400 md:col-span-2"
+          >
+            {{ profileError }}
+          </p>
+
+          <p
+            v-if="profileSuccess"
+            role="status"
+            class="text-sm text-green-600 dark:text-green-400 md:col-span-2"
+          >
+            {{ profileSuccess }}
+          </p>
         </div>
       </div>
     </UiSectionCard>
@@ -182,7 +273,33 @@ function changePassword() {
             </p>
           </div>
 
-          <USwitch v-model="highContrast" />
+          <USwitch v-model="highContrast" aria-label="Alto contraste" />
+        </div>
+
+        <!-- Texto sublinhado -->
+        <div class="flex items-center justify-between gap-4 py-4">
+          <div>
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Texto sublinhado
+            </p>
+            <p class="text-xs text-slate-400">
+              Destaca os textos com uma linha abaixo das palavras
+            </p>
+          </div>
+          <USwitch v-model="underlineText" aria-label="Texto sublinhado" />
+        </div>
+
+        <!-- Bordas destacadas -->
+        <div class="flex items-center justify-between gap-4 py-4">
+          <div>
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Bordas destacadas
+            </p>
+            <p class="text-xs text-slate-400">
+              Facilita a identifica&ccedil;&atilde;o de caixas, campos e bot&otilde;es
+            </p>
+          </div>
+          <USwitch v-model="highlightBorders" aria-label="Bordas destacadas" />
         </div>
 
         <!--<div class="flex items-center justify-between py-4">
@@ -203,16 +320,10 @@ function changePassword() {
             Senha de Acesso
           </p>
           <p class="text-xs text-slate-400">
-            A última alteração foi feita há 3 meses
+            Atualize sua senha de acesso
           </p>
         </div>
-        <UButton
-          variant="outline"
-          icon="i-heroicons-key"
-          label="Alterar Senha"
-          class="border border-transparent shadow-sm font-medium text-slate-700 transition-colors hover:border-orange-200 hover:bg-orange-50 hover:text-orange-700 dark:text-slate-200 dark:hover:border-orange-800 dark:hover:bg-orange-950/30 dark:hover:text-orange-200"
-          @click="changePassword"
-        />
+        <ProfilePassword />
       </div>
     </UiSectionCard>
   </div>

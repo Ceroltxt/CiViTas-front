@@ -5,6 +5,7 @@ export interface WorkspaceMember {
   nome: string
   sobrenome: string
   email: string
+  avatar?: string | null
   role: WorkspaceRole
   joined_at: string | null
 }

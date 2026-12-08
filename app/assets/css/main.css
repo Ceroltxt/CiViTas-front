@@ -51,30 +51,133 @@
 
 
 /* Modo de alto contraste */
+html.high-contrast {
+  color-scheme: dark;
+
+  --color-app: #000;
+  --color-line: #fff;
+
+  --ui-bg: #000;
+  --ui-bg-muted: #111;
+  --ui-bg-elevated: #171717;
+  --ui-bg-accented: #262626;
+  --ui-bg-inverted: #fff;
+
+  --ui-text-dimmed: #ddd;
+  --ui-text-muted: #eee;
+  --ui-text-toned: #fff;
+  --ui-text: #fff;
+  --ui-text-highlighted: #fff;
+  --ui-text-inverted: #000;
+
+  --ui-border: #fff;
+  --ui-border-muted: #aaa;
+  --ui-border-accented: #fff;
+  --ui-primary: #ffff00;
+}
+
 html.high-contrast body {
   background-color: #000 !important;
   color: #fff !important;
 }
 
-/* Textos */
+/* Surfaces */
 html.high-contrast body :is(
-  p, span, h1, h2, h3, h4, h5, h6, label, li
+  [class*="bg-white"],
+  [class*="bg-slate-"],
+  [class*="bg-gray-"],
+  [class*="bg-neutral-"],
+  [class*="bg-app"]
+):not(img):not(svg) {
+  background-color: #111 !important;
+  color: #fff !important;
+}
+
+/* Text */
+html.high-contrast body :is(
+  [class*="text-slate-"],
+  [class*="text-gray-"],
+  [class*="text-neutral-"]
 ) {
   color: #fff !important;
 }
 
-/* Superfícies e cartões */
+/* Form controls */
 html.high-contrast body :is(
-  .bg-white,
-  .bg-slate-50,
-  .bg-slate-100,
-  .dark\:bg-slate-900,
-  .dark\:bg-slate-800
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select
 ) {
+  background-color: #000 !important;
+  color: #fff !important;
+  border: 1px solid #fff !important;
+}
+
+html.high-contrast body :is(input, textarea)::placeholder {
+  color: #ddd !important;
+  opacity: 1;
+}
+
+/* Interactive controls */
+html.high-contrast body :is(
+  button,
+  [role="button"],
+  [role="combobox"],
+  [role="switch"],
+  [role="checkbox"]
+) {
+  background-color: #111 !important;
+  color: #ffff00 !important;
+  box-shadow: inset 0 0 0 1px #fff !important;
+}
+
+html.high-contrast body :is(
+  button,
+  [role="button"],
+  [role="combobox"]
+):not(:disabled):hover {
+  background-color: #333 !important;
+}
+
+html.high-contrast body :is(
+  [role="switch"],
+  [role="checkbox"]
+)[aria-checked="true"] {
+  background-color: #ffff00 !important;
+  color: #000 !important;
+}
+
+html.high-contrast body [role="switch"] > span {
+  background-color: #fff !important;
+}
+
+html.high-contrast body [role="switch"][aria-checked="true"] > span {
   background-color: #000 !important;
 }
 
-/* Bordas */
+/* Disabled controls */
+html.high-contrast body :is(
+  :disabled,
+  [aria-disabled="true"]
+) {
+  opacity: 1 !important;
+  color: #ccc !important;
+  cursor: not-allowed;
+}
+
+/* Dialogs and menus */
+html.high-contrast body :is(
+  [role="dialog"],
+  [role="alertdialog"],
+  [role="menu"],
+  [role="listbox"]
+) {
+  background-color: #111 !important;
+  color: #fff !important;
+  border: 1px solid #fff !important;
+}
+
+/* Borders */
 html.high-contrast body * {
   border-color: #fff !important;
 }
@@ -85,9 +188,84 @@ html.high-contrast body a {
   text-decoration: underline;
 }
 
-/* Foco de navegação */
+/* Keyboard focus */
 html.high-contrast body :focus-visible {
   outline: 3px solid #ffff00 !important;
   outline-offset: 3px;
 }
 
+
+/* Accessibility: underline text */
+html.underline-text body :is(
+  p, h1, h2, h3, h4, h5, h6,
+  label, a, button, th, td, li,
+  input, textarea,
+  [role="menuitem"],
+  [role="option"]
+):not([role="switch"]):not([role="checkbox"]) {
+  text-decoration-line: underline !important;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-skip-ink: auto;
+}
+
+/* Accessibility: highlight borders */
+html.highlight-borders {
+  --accessibility-border: #475569;
+  --ui-border: #475569;
+  --ui-border-muted: #475569;
+  --ui-border-accented: #475569;
+  --color-line: #475569;
+}
+
+html.dark.highlight-borders {
+  --accessibility-border: #cbd5e1;
+  --ui-border: #cbd5e1;
+  --ui-border-muted: #cbd5e1;
+  --ui-border-accented: #cbd5e1;
+  --color-line: #cbd5e1;
+}
+
+html.high-contrast.highlight-borders {
+  --accessibility-border: #fff;
+  --ui-border: #fff;
+  --ui-border-muted: #fff;
+  --ui-border-accented: #fff;
+  --color-line: #fff;
+}
+
+html.highlight-borders body :is(
+  input:not([type="hidden"]):not([type="file"]),
+  textarea,
+  select,
+  button,
+  [role="button"],
+  [role="combobox"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="dialog"],
+  [role="menu"],
+  [role="listbox"],
+  [data-slot="root"].rounded-lg,
+  [data-slot="root"].rounded-xl,
+  div.rounded-lg.border,
+  div.rounded-xl.border,
+  div.rounded-2xl.border,
+  section.rounded-lg,
+  section.rounded-xl,
+  section.rounded-2xl
+) {
+  outline: 1px solid var(--accessibility-border);
+  outline-offset: -1px;
+}
+
+html.highlight-borders body :focus-visible {
+  outline: 3px solid var(--accessibility-border);
+  outline-offset: 3px;
+}
+
+html.high-contrast.highlight-borders body :focus-visible {
+  outline: 3px solid #ffff00 !important;
+  outline-offset: 3px;
+}

@@ -331,7 +331,7 @@ function styleForRole(roleRaw: string) {
       badgeClass: 'text-[#f43f5e]',
       borderClass: 'border-[#fecaca]',
       roleDescClass: 'text-[#ef4444]',
-      btnClass: 'bg-white hover:bg-red-100 text-white border-transparent shadow-sm',
+      btnClass: 'bg-[#dc2626] hover:bg-[#b91c1c] text-white border-transparent shadow-sm',
       desc: null as string | null,
       perms: [
         { label: 'Gerenciar usuários e permissões', icon: 'i-lucide-users' },
@@ -999,74 +999,108 @@ async function reloadWorkspaces() {
           <UModal
             v-model:open="showDeleteWorkspace"
             :dismissible="!isUpdating"
+            title="Excluir workspace"
+            description="Confirme a exclusão permanente do workspace."
           >
             <template #content>
-              <div class="p-6 space-y-5">
-                <div class="flex items-center gap-3">
-                  <div class="flex size-12 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600 dark:bg-red-950">
+              <div class="flex max-h-[85dvh] min-h-0 flex-col"><div class="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
+                <div class="flex items-center gap-3 border-b border-slate-200 pb-4 dark:border-slate-700">
+                  <div class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400">
                     <UIcon
-                      name="i-lucide-triangle-alert"
-                      class="size-6"
+                      name="i-lucide-trash-2"
+                      class="size-5"
                     />
                   </div>
 
-                  <div>
-                    <h2 class="text-xl font-bold text-slate-800 dark:text-white">
-                      Excluir workspace
-                    </h2>
-                    <p class="text-sm text-slate-400">
-                      Esta ação é irreversível.
+                  <h2 class="text-xl font-semibold text-slate-900 dark:text-slate-100">
+                    Excluir workspace
+                  </h2>
+                </div>
+
+                <p class="text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                  Você tem certeza de que deseja excluir o workspace abaixo?
+                </p>
+
+                <div class="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
+                  <UIcon
+                    name="i-lucide-folder"
+                    class="size-5 shrink-0 text-violet-600 dark:text-violet-400"
+                  />
+
+                  <span class="min-w-0 break-words font-semibold text-slate-900 dark:text-slate-100">
+                    {{ selectedWorkspace?.nome }}
+                  </span>
+                </div>
+
+                <div class="space-y-3 rounded-xl border border-red-300 bg-red-50/50 p-4 dark:border-red-800 dark:bg-red-950/20">
+                  <div class="flex items-center gap-2 text-red-700 dark:text-red-400">
+                    <UIcon
+                      name="i-lucide-triangle-alert"
+                      class="size-5 shrink-0"
+                    />
+                    <h3 class="font-semibold">Atenção!</h3>
+                  </div>
+
+                  <div class="space-y-2 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                    <p>Ao excluir este workspace, você perderá permanentemente:</p>
+
+                    <ul class="list-disc space-y-1 pl-5">
+                      <li>Todos os projetos e equipes.</li>
+                      <li>Todas as tarefas e subtarefas.</li>
+                      <li>Registros de anexos e históricos.</li>
+                      <li>Convites e pontos deste workspace.</li>
+                    </ul>
+
+                    <p class="font-semibold text-red-700 dark:text-red-400">
+                      Não será possível recuperar essas informações.
                     </p>
                   </div>
                 </div>
 
-                <p class="text-sm text-slate-600 dark:text-slate-300">
-                  Você está prestes a excluir
-                  <strong>{{ selectedWorkspace?.nome }}</strong>.
+                <p class="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                  As contas dos usuários e os demais workspaces serão preservados.
                 </p>
 
-                <div class="rounded-xl bg-red-50 p-4 text-sm text-red-600 dark:bg-red-950/30 dark:text-red-400">
-                  Todos os projetos, equipes, tarefas, subtarefas,
-                  registros de anexos, históricos, convites e pontos
-                  deste workspace serão excluídos permanentemente.
-                  As contas dos usuários e os demais workspaces
-                  serão preservados.
-                </div>
-
                 <UFormField
-                  label="Digite EXCLUIR para confirmar"
+                  label="Para confirmar a exclusão, digite EXCLUIR no campo abaixo."
                   required
                 >
                   <UInput
                     v-model="deleteConfirmation"
-                    placeholder="EXCLUIR"
+                    placeholder="Digite EXCLUIR"
                     :disabled="isUpdating"
                     autocomplete="off"
-                    class="w-full"
+                    spellcheck="false"
+                    size="lg"
+                    class="mt-1 w-full"
                   />
                 </UFormField>
 
                 <p
                   v-if="workspaceError"
                   role="alert"
-                  class="text-sm text-red-500"
+                  class="rounded-lg bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950/30 dark:text-red-400"
                 >
                   {{ workspaceError }}
                 </p>
 
-                <div class="flex justify-end gap-2">
+                </div><div class="grid shrink-0 grid-cols-2 gap-3 border-t border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
                   <UButton
                     color="neutral"
-                    variant="ghost"
+                    variant="outline"
                     label="Cancelar"
+                    size="lg"
+                    block
                     :disabled="isUpdating"
                     @click="() => { showDeleteWorkspace = false }"
                   />
 
                   <UButton
                     color="error"
-                    icon="i-lucide-trash-2"
+                    variant="solid"
                     label="Excluir workspace"
+                    size="lg"
+                    block
                     :loading="isUpdating"
                     :disabled="isUpdating || deleteConfirmation !== 'EXCLUIR'"
                     @click="handleDeleteWorkspace"

@@ -143,20 +143,17 @@ async function handleKanbanMove(taskId: string, status: StatusKey) {
    <div class="flex items-center justify-between">
     <div class="flex items-center gap-2">
      <UIcon name="i-heroicons-user-group" class="size-5 text-violet-500" />
-     <div class="flex flex-wrap items-center justify-between gap-3 w-full">
-  <h2 class="font-semibold text-slate-800 dark:text-slate-100">Equipes vinculadas a este projeto</h2>
-  <UButton
-    v-if="canCreateTeam"
-    color="neutral"
-    variant="ghost"
-    size="sm"
-    icon="i-heroicons-plus"
-    label="Criar Equipe"
-    class="font-medium text-slate-600 hover:bg-slate-100 hover:text-violet-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-violet-300 cursor-pointer"
-    @click="() => { isCreateTeamOpen = true }"
-  />
-</div>
+     <h2 class="font-semibold text-slate-800 dark:text-slate-100">Equipes do projeto</h2>
     </div>
+    <UButton
+      v-if="canCreateTeam"
+      color="primary"
+      variant="solid"
+      size="sm"
+      icon="i-heroicons-plus"
+      label="Criar Equipe"
+      @click="() => { isCreateTeamOpen = true }"
+    />
    </div>
    <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
      <NuxtLink
