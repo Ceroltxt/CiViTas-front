@@ -261,7 +261,7 @@ async function exportLogs() {
               </div>
 
               <RelatoriosCsvActions />
-              <RelatoriosBackupCsv />
+              <RelatoriosBackupCsvAction />
             </div>
           </template>
         </UModal>
