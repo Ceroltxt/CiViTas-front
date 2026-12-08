@@ -8,10 +8,13 @@ import type { AuditLogQuery } from '~/services'
 
 definePageMeta({ sidebarWidget: 'none' })
 
-const api = useApi()
-const { downloadCsv } = api
+const api = useApi();
+const { downloadCsv } = api;
+const csvModalOpen = ref(false);
 
-const csvModalOpen = ref(false)
+function fecharModalCsv(): void {
+  csvModalOpen.value = false;
+}
 
 const perPage = ref(10)
 const currentPage = ref(1)
@@ -267,7 +270,7 @@ onMounted(async () => {
                   variant="ghost"
                   icon="i-heroicons-x-mark"
                   aria-label="Fechar janela"
-                  @click="() => { csvModalOpen = false }"
+@click="fecharModalCsv"
                 />
               </div>
 

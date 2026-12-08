@@ -7,10 +7,13 @@ import type { AuditLogQuery } from "~/services";
 
 definePageMeta({ sidebarWidget: "project" });
 
-const api = useApi()
+const api = useApi();
 const { downloadCsv } = api;
-
 const csvModalOpen = ref(false);
+
+function fecharModalCsv(): void {
+  csvModalOpen.value = false;
+}
 
 const dataInicial = ref("");
 const dataFinal = ref("");
@@ -253,11 +256,12 @@ async function exportLogs() {
                   variant="ghost"
                   icon="i-heroicons-x-mark"
                   aria-label="Fechar janela"
-                  @click="() => { csvModalOpen = false }"
+@click="fecharModalCsv"
                 />
               </div>
 
               <RelatoriosCsvActions />
+              <RelatoriosBackupCsv />
             </div>
           </template>
         </UModal>
