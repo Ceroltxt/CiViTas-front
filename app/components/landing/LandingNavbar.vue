@@ -24,7 +24,7 @@ onUnmounted(() => {
     class="top-0 z-50 border-b border-slate-200/70 bg-slate-100/85 backdrop-blur-xl dark:border-slate-500/5 dark:bg-slate-900/75 fixed border-none left-0 w-full justify-center transition-all duration-300"
     :class="
       isScrolled
-        ? 'bg-slate-100/70 dark:bg-slate-800/70 backdrop-blur-md shadow-md'
+        ? 'bg-slate-100/70 dark:bg-slate-800/70 backdrop-blur-sm shadow-md'
         : 'bg-transparent shadow-none backdrop-blur-none'
     "
   >
@@ -35,7 +35,7 @@ onUnmounted(() => {
         <img
           src="/civitas-logo-transparent.png"
           alt="Civitas"
-          class="h-8 w-auto"
+          class="h-8 w-auto dark:brightness-0 dark:invert"
         >
       </a>
 
@@ -89,11 +89,12 @@ onUnmounted(() => {
 
         <UButton
           to="/cadastro"
+          color="secondary"
           size="md"
-          class="text-slate-100 dark:text-slate-900 hover:bg-violet-700 transition-colors rounded-xl px-4! bg-violet-600 dark:bg-violet-500 font-semibold"
+          class="font-semibold"
         >
           Começar grátis
-          <UIcon name="i-lucide-arrow-up-right" class="ml-1" />
+          <UIcon name="i-heroicons-arrow-up-right" class="ml-1" />
         </UButton>
       </div>
     </nav>

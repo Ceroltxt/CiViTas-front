@@ -9,9 +9,9 @@ import { landingFeatures, landingPerks } from "~/data/landing";
     >
       <div>
         <span
-          class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-600 dark:text-violet-400"
+          class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-500 dark:text-violet-300"
         >
-          <UIcon name="i-heroicons-rectangle-stack" class="text-base" />
+          <UIcon name="i-heroicons-inbox-stack" class="text-base" />
           Organização simplificada
         </span>
 
@@ -19,7 +19,7 @@ import { landingFeatures, landingPerks } from "~/data/landing";
           class="mt-5 text-3xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-4xl dark:text-white"
         >
           Menos complicação.
-          <span class="text-violet-600 dark:text-violet-400">
+          <span class="text-violet-500 dark:text-violet-300">
             Mais organização.
           </span>
         </h2>
@@ -37,7 +37,7 @@ import { landingFeatures, landingPerks } from "~/data/landing";
             class="flex items-center gap-3 text-sm font-medium text-slate-700 dark:text-slate-300"
           >
             <span
-              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
+              class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-500 dark:bg-emerald-500/10 dark:text-emerald-400"
             >
               <UIcon name="i-heroicons-check" class="text-sm" />
             </span>

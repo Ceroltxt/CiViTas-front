@@ -13,7 +13,7 @@ const tabs = ["Projetos", "Eventos", "Cursos", "Campanhas"];
         class="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.12] tracking-tight text-slate-900 sm:text-5xl md:text-6xl lg:text-7xl dark:text-white"
       >
         Seus projetos merecem a
-        <span class="text-violet-700 dark:text-violet-500">
+        <span class="text-violet-600 dark:text-violet-500">
           melhor gestão.
         </span>
       </h1>
@@ -48,7 +48,7 @@ const tabs = ["Projetos", "Eventos", "Cursos", "Campanhas"];
 
       <p class="mt-5 text-xs text-slate-400 dark:text-slate-500">
         <UIcon
-          name="i-heroicons-check-circle"
+          name="i-heroicons-check-badge"
           class="mr-1 inline text-emerald-500"
         />
         Gratuito para começar. Sem mensalidades.
@@ -65,9 +65,9 @@ const tabs = ["Projetos", "Eventos", "Cursos", "Campanhas"];
             class="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-white/5 sm:px-6"
           >
             <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full bg-red-400" />
-              <span class="h-2.5 w-2.5 rounded-full bg-amber-400" />
-              <span class="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+              <span class="h-2.5 w-2.5 rounded-full bg-violet-400" />
+              <span class="h-2.5 w-2.5 rounded-full bg-rose-400" />
+              <span class="h-2.5 w-2.5 rounded-full bg-orange-400" />
             </div>
 
             <span class="text-xs font-medium text-slate-400">

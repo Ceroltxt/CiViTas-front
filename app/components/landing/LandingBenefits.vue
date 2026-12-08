@@ -10,7 +10,7 @@ import { landingFeatures } from "~/data/landing";
     <div class="mx-auto max-w-5xl">
       <div class="mx-auto max-w-2xl text-center">
         <span
-          class="text-xs font-bold uppercase tracking-[0.2em] text-violet-600 dark:text-violet-400"
+          class="text-xs font-bold uppercase tracking-[0.2em] text-violet-500 dark:text-violet-300"
         >
           Sem limitações desnecessárias
         </span>
@@ -19,7 +19,7 @@ import { landingFeatures } from "~/data/landing";
           class="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-white"
         >
           Tudo o que você precisa.
-          <span class="text-violet-600 dark:text-violet-400">
+          <span class="text-violet-500 dark:text-violet-300">
             Sem pagar nada.
           </span>
         </h2>
