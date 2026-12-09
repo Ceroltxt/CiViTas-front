@@ -6,7 +6,7 @@ const isPublicRoute =
   to.path === "/" ||
   to.path === "/login" ||
   to.path === "/cadastro" ||
-  to.path === "/esqueci-senha" ||
+  to.path === "/forgot-password" ||
   to.path === "/reset-password";
 
 if (isPublicRoute) {
