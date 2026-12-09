@@ -275,6 +275,7 @@ onMounted(async () => {
               </div>
 
               <RelatoriosCsvActions />
+              <RelatoriosClickUpImportAction />
             </div>
           </template>
         </UModal>

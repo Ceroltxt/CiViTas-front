@@ -261,6 +261,7 @@ async function exportLogs() {
               </div>
 
               <RelatoriosCsvActions />
+              <ClickUpImportAction />
               <RelatoriosBackupCsvAction />
             </div>
           </template>

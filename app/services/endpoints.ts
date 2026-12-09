@@ -31,6 +31,8 @@ export const ENDPOINTS = {
   projects: '/dashboard/projects',
 
   // Equipes e tarefas
+  clickupImportPreview: '/clickup/import/preview',
+  clickupImportConfirm: '/clickup/import/confirm',
   teams: '/teams',
   tasks: '/tasks',
   projectsExport: '/projects/export',
